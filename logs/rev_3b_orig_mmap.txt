@@ -1,0 +1,15 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen3b_orig_mmap | Threads: 4 | n_ctx: 512 | n_predict: 256 | L_pin: -1 | Repeats: 5
+Initial RSS: 7.5 MiB | PhysFootprint: 6.4 MiB | SysCompressed: 1980.1 MiB | SysSwap: 3139.1 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-instruct-q4_k_m.gguf, mode=MMAP)]
+  Load Time: 6718.5 ms | Params: 3.40B | Model Size: 2001.7 MiB
+  Loaded RSS: 1034.7 MiB | PhysFootprint: 1902.0 MiB | SysCompressed: 3744.2 MiB | SysSwap: 3901.8 MiB
+  Run 0 (255 tok): 25.80 tok/s | TTFT=824.5 ms | ITL P50=38.5 ms, P95=41.4 ms | KernelDisk=0.000 GB/tok
+  Preview: Modern CPUs have multiple levels of cache to reduce memory latency. The L1 cache is the fastest but smallest, ...
+  Stats (5 runs): tok/s mean=25.423 sd=0.452 median=25.377 [24.747, 25.877] CI95=+/-0.562 | TTFT=669.9 ms | P50=38.5 ms | P95=42.2 ms | KernelDisk=0.000 GB/tok
+  WikiText-2 PPL (chunks=32 x 256, 4064 scored toks): 13.4767
+  [QA Orig MMAP               ] MMLU=30/50 (60.0%) | ARC=37/50 (74.0%) | GSM8K=2/20 (10.0%)
+  Original Peak RSS: 2789.0 MiB | Live RSS: 2242.9 MiB | PhysFootprint: 1980.6 MiB | SysCompressed: 2515.6 MiB | SysSwap: 3517.8 MiB

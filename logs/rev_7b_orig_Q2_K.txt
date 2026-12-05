@@ -1,0 +1,15 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen7b_Q2_K | Threads: 4 | n_ctx: 512 | n_predict: 128 | L_pin: -1 | Repeats: 5
+Initial RSS: 7.5 MiB | PhysFootprint: 6.4 MiB | SysCompressed: 574.0 MiB | SysSwap: 1138.6 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/Qwen2.5-7B-Instruct-Q2_K.gguf, mode=MMAP)]
+  Load Time: 857.5 ms | Params: 7.62B | Model Size: 2870.5 MiB
+  Loaded RSS: 993.7 MiB | PhysFootprint: 520.4 MiB | SysCompressed: 573.3 MiB | SysSwap: 1138.6 MiB
+  Run 0 (127 tok): 12.43 tok/s | TTFT=6496.2 ms | ITL P50=80.3 ms, P95=81.2 ms | KernelDisk=0.000 GB/tok
+  Preview: Certainly! When running large neural networks under tight RAM constraints, modern CPU cache hierarchies and NV...
+  Stats (5 runs): tok/s mean=12.134 sd=0.372 median=12.305 [11.620, 12.452] CI95=+/-0.462 | TTFT=4018.9 ms | P50=82.0 ms | P95=86.2 ms | KernelDisk=0.000 GB/tok
+  WikiText-2 PPL (chunks=16 x 256, 2032 scored toks): 11.4916
+  [QA Orig MMAP               ] MMLU=31/50 (62.0%) | ARC=34/50 (68.0%) | GSM8K=0/10 (0.0%)
+  Original Peak RSS: 3319.1 MiB | Live RSS: 2787.9 MiB | PhysFootprint: 610.8 MiB | SysCompressed: 1103.8 MiB | SysSwap: 1066.6 MiB

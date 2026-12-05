@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BitStream-CPU</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="layout" id="app-layout">
+    <!-- Left Sidebar: Minimal ChatGPT-style Navigation -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <button type="button" class="icon-btn" id="btn-toggle-sidebar" title="Tutup sidebar" aria-label="Tutup sidebar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="9" y1="4" x2="9" y2="20"></line>
+          </svg>
+        </button>
+        <button type="button" class="new-chat-btn" id="btn-new-chat">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"></path>
+          </svg>
+          <span>Chat baru</span>
+        </button>
+      </div>
+
+      <div class="sidebar-section-label">Riwayat</div>
+      <nav class="thread-list" id="thread-list" aria-label="Riwayat percakapan"></nav>
+
+      <div class="sidebar-bottom">
+        <button type="button" class="sidebar-action" id="btn-open-models">
+          <span>Kelola model lokal</span>
+          <span class="muted-count" id="sidebar-model-count">0 siap</span>
+        </button>
+        <div class="host-line" id="host-summary">Mendeteksi perangkat...</div>
+      </div>
+    </aside>
+
+    <!-- Center Main Chat Area -->
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="icon-btn hidden" id="btn-open-sidebar" title="Buka sidebar" aria-label="Buka sidebar">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+              <line x1="9" y1="4" x2="9" y2="20"></line>
+            </svg>
+          </button>
+          <span class="app-wordmark">BitStream-CPU</span>
+          <span class="sep-dot" aria-hidden="true"></span>
+          <span class="active-model-label" id="topbar-model">Memuat...</span>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" class="telemetry-pill" id="btn-toggle-inspector" title="Tampilkan / sembunyikan metrik & perbandingan">
+            <span class="live-dot" id="status-dot"></span>
+            <span id="top-telemetry-text">CPU --% &middot; RAM --/-- GB</span>
+          </button>
+          <button type="button" class="icon-btn" id="btn-theme" title="Ubah tema terang/gelap" aria-label="Ubah tema">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Chat Stream -->
+      <section class="chat-area" id="chat-scroll" aria-live="polite">
+        <!-- Clean Centered Empty State -->
+        <div class="empty-state" id="welcome-view">
+          <h1 class="empty-title">Apa yang ingin Anda uji?</h1>
+          <p class="empty-subtitle" id="welcome-context">
+            Pilih model langsung di kotak input di bawah untuk chat atau uji performa Pure-CPU.
+          </p>
+          <div class="quick-prompts" id="quick-prompts"></div>
+        </div>
+
+        <!-- Messages -->
+        <div class="messages" id="message-list"></div>
+      </section>
+
+      <!-- Bottom Composer (ChatGPT Style with Model Picker Inside Input Box) -->
+      <div class="composer-region">
+        <!-- Context Action Bar: shown only when selected model needs download/split or job is running -->
+        <div class="context-bar hidden" id="model-notice-bar">
+          <span class="context-bar-msg" id="model-notice-text"></span>
+          <div class="context-bar-actions" id="model-notice-actions"></div>
+        </div>
+
+        <!-- Download / Split Progress Bar -->
+        <div class="context-bar hidden" id="prepare-progress-box">
+          <div class="prep-col">
+            <div class="prep-top">
+              <span id="prep-stage-label">Menyiapkan model...</span>
+              <span class="mono-num" id="prep-detail">0%</span>
+            </div>
+            <div class="thin-track">
+              <div class="thin-fill" id="prep-bar"></div>
+            </div>
+          </div>
+          <button type="button" class="text-btn" id="btn-cancel-prepare">Batal</button>
+        </div>
+
+        <form class="composer" id="chat-form">
+          <textarea
+            id="prompt-input"
+            rows="1"
+            maxlength="4000"
+            placeholder="Kirim pesan ke BitStream-CPU..."
+          ></textarea>
+
+          <div class="composer-bar">
+            <div class="composer-left">
+              <!-- In-Composer Model Picker (ChatGPT Style) -->
+              <div class="popover-anchor">
+                <button type="button" class="composer-picker" id="btn-model-picker" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="dot-status" id="picker-dot"></span>
+                  <span id="picker-model-name">Pilih model</span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+
+                <div class="popover model-menu hidden" id="model-menu" role="listbox" aria-label="Pilih model">
+                  <div class="popover-head">
+                    <span>Pilih model</span>
+                    <button type="button" class="text-btn" id="btn-refresh-models">Refresh</button>
+                  </div>
+                  <div class="model-menu-list" id="model-menu-list"></div>
+                </div>
+              </div>
+
+              <!-- In-Composer Profile Picker -->
+              <div class="popover-anchor">
+                <button type="button" class="composer-chip" id="btn-profile-picker" aria-haspopup="listbox" aria-expanded="false">
+                  <span id="picker-profile-name">Seimbang</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>
+
+                <div class="popover profile-menu hidden" id="profile-menu" role="listbox" aria-label="Profil RAM">
+                  <div class="popover-head">
+                    <span>Profil BitStream-CPU</span>
+                  </div>
+                  <button type="button" class="menu-option active" data-profile="balanced">
+                    <span class="opt-title">Seimbang (Disarankan)</span>
+                    <span class="opt-sub">Base-2b dipin optimal + Residual NVMe + Spec d=4</span>
+                  </button>
+                  <button type="button" class="menu-option" data-profile="min_ram">
+                    <span class="opt-title">Hemat RAM Ekstrem (L_pin=0)</span>
+                    <span class="opt-sub">RAM seminimal mungkin (7B ~1.2 GB, 14B ~2.7 GB)</span>
+                  </button>
+                  <button type="button" class="menu-option" data-profile="no_spec">
+                    <span class="opt-title">Tanpa Spekulasi (d=0)</span>
+                    <span class="opt-sub">Streaming langsung untuk pembanding internal</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- In-Composer Fine Parameters Popover -->
+              <div class="popover-anchor">
+                <button type="button" class="icon-btn icon-sm" id="btn-params-picker" title="Pengaturan parameter" aria-label="Pengaturan parameter">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="4" y1="6" x2="20" y2="6"></line>
+                    <line x1="4" y1="12" x2="20" y2="12"></line>
+                    <line x1="4" y1="18" x2="20" y2="18"></line>
+                    <circle cx="9" cy="6" r="2" fill="currentColor"></circle>
+                    <circle cx="15" cy="12" r="2" fill="currentColor"></circle>
+                    <circle cx="11" cy="18" r="2" fill="currentColor"></circle>
+                  </svg>
+                </button>
+
+                <div class="popover params-menu hidden" id="params-menu">
+                  <div class="popover-head">
+                    <span>Parameter inferensi</span>
+                  </div>
+                  <div class="params-body">
+                    <div class="param-line">
+                      <label for="param-draft">Draft depth (d): <strong id="val-draft">4</strong></label>
+                      <input type="range" id="param-draft" min="0" max="8" step="1" value="4">
+                    </div>
+                    <label class="param-check" for="param-adaptive">
+                      <input type="checkbox" id="param-adaptive" checked>
+                      <span>Adaptive controller (d*)</span>
+                    </label>
+                    <div class="param-grid">
+                      <div>
+                        <label for="param-pin">L_pin</label>
+                        <input type="number" id="param-pin" class="num-input" min="-1" max="128" value="32">
+                      </div>
+                      <div>
+                        <label for="param-tokens">Max token</label>
+                        <input type="number" id="param-tokens" class="num-input" min="8" max="512" value="64">
+                      </div>
+                      <div>
+                        <label for="param-threads">CPU thread</label>
+                        <input type="number" id="param-threads" class="num-input" min="1" max="16" value="4">
+                      </div>
+                      <div>
+                        <label for="param-temp">Temp</label>
+                        <input type="number" id="param-temp" class="num-input" min="0" max="1.5" step="0.1" value="0.0">
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="composer-right">
+              <button type="button" class="composer-chip hidden" id="btn-ab-compare">
+                Uji d=4 vs d=0
+              </button>
+              <button type="submit" class="send-btn" id="btn-send" title="Kirim pesan" aria-label="Kirim pesan">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="19" x2="12" y2="5"></line>
+                  <polyline points="5 12 12 5 19 12"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="composer-footnote" id="composer-hint">
+          Berjalan 100% lokal di Pure-CPU (GPU nonaktif) &middot; BitStream-CPU
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Inspector Drawer: Calm Editorial Telemetry & Comparisons -->
+    <aside class="inspector" id="inspector">
+      <div class="inspector-tabs" role="tablist">
+        <button type="button" class="itab active" id="tab-live" role="tab" aria-selected="true">
+          Sistem &amp; Waktu
+        </button>
+        <button type="button" class="itab" id="tab-compare" role="tab" aria-selected="false">
+          Perbandingan
+        </button>
+      </div>
+
+      <!-- Tab 1: Live CPU, RAM, Timing -->
+      <div class="ipane active" id="pane-live">
+        <section class="section-block">
+          <div class="block-head">
+            <span>CPU</span>
+            <span class="mono-muted" id="cpu-cores-badge">-- core &middot; GPU off</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-big" id="live-cpu-pct">--%</span>
+            <span class="mono-muted" id="live-cpu-detail">load --</span>
+          </div>
+          <div class="thin-track">
+            <div class="thin-fill" id="cpu-bar"></div>
+          </div>
+          <div class="sparkline-box" id="cpu-sparkline" aria-label="Riwayat CPU"></div>
+        </section>
+
+        <section class="section-block">
+          <div class="block-head">
+            <span>Memori (RAM &amp; Swap)</span>
+            <span class="mono-muted" id="ram-pct-badge">--%</span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-big" id="live-ram-used">-- GB</span>
+            <span class="mono-muted" id="live-ram-total">/ -- GB</span>
+          </div>
+          <div class="ram-track" aria-label="Komposisi RAM">
+            <div class="ram-seg seg-active" id="ram-seg-active"></div>
+            <div class="ram-seg seg-wired" id="ram-seg-wired"></div>
+            <div class="ram-seg seg-comp" id="ram-seg-comp"></div>
+          </div>
+          <dl class="kv-grid">
+            <div><dt>Active</dt><dd id="ram-active">--</dd></div>
+            <div><dt>Wired</dt><dd id="ram-wired">--</dd></div>
+            <div><dt>Compressed</dt><dd id="ram-comp">--</dd></div>
+            <div><dt>Tersedia</dt><dd id="ram-free">--</dd></div>
+            <div><dt>Swap</dt><dd id="ram-swap">--</dd></div>
+            <div><dt>Disk bebas</dt><dd id="disk-free-val">--</dd></div>
+          </dl>
+        </section>
+
+        <section class="section-block">
+          <div class="block-head">
+            <span>Eksekusi terakhir</span>
+            <span class="mono-muted" id="last-run-kind">belum ada</span>
+          </div>
+          <div id="last-run-grid" class="last-run-list">
+            <p class="empty-note">Jalankan chat atau uji hardware untuk melihat waktu, CPU, RAM proses, dan I/O SSD secara langsung.</p>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <div class="block-head">
+            <span>Panduan model aktif</span>
+          </div>
+          <p class="guide-title" id="side-guide-title">--</p>
+          <p class="guide-body" id="side-guide-why">--</p>
+          <p class="guide-tip" id="side-guide-tip"></p>
+        </section>
+      </div>
+
+      <!-- Tab 2: Framework Comparison -->
+      <div class="ipane" id="pane-compare">
+        <section class="section-block">
+          <div class="block-head">
+            <span>Skenario Apple M1 8 GB</span>
+            <span class="mono-muted">logs/rev_metrics.csv</span>
+          </div>
+
+          <div class="seg-control" id="regime-buttons"></div>
+
+          <p class="guide-title" id="regime-title">Memuat...</p>
+          <p class="guide-body" id="regime-verdict"></p>
+
+          <div class="metric-tabs" id="metric-switcher">
+            <button type="button" class="mtab active" data-metric="tps">tok/s</button>
+            <button type="button" class="mtab" data-metric="ram_mib">RAM</button>
+            <button type="button" class="mtab" data-metric="kdisk_gb_tok">Disk I/O</button>
+            <button type="button" class="mtab" data-metric="p50_ms">P50 ms</button>
+          </div>
+
+          <div id="compare-bars" class="compare-bars"></div>
+
+          <div class="table-wrap">
+            <table class="clean-table">
+              <thead>
+                <tr>
+                  <th>Framework</th>
+                  <th class="num">tok/s</th>
+                  <th class="num">RAM</th>
+                  <th class="num">Disk</th>
+                  <th class="num">PPL</th>
+                </tr>
+              </thead>
+              <tbody id="compare-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="section-block">
+          <details open>
+            <summary class="details-head">Matriks 13 Framework (2023-2026)</summary>
+            <div class="metric-tabs top-gap" id="matrix-filter">
+              <button type="button" class="mtab active" data-filter="all">Semua</button>
+              <button type="button" class="mtab" data-filter="pure_cpu">Pure-CPU</button>
+              <button type="button" class="mtab" data-filter="over_ram_nvme">Over-RAM NVMe</button>
+            </div>
+            <div class="table-wrap">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>Framework</th>
+                    <th class="ctr">CPU</th>
+                    <th class="ctr">NVMe</th>
+                    <th class="ctr">No-Train</th>
+                    <th class="ctr">Spec</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-table-body"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section class="section-block">
+          <details>
+            <summary class="details-head">Ablasi Komponen BitStream-CPU (7B)</summary>
+            <div class="table-wrap top-gap">
+              <table class="clean-table">
+                <thead>
+                  <tr>
+                    <th>Varian</th>
+                    <th class="num">tok/s</th>
+                    <th class="num">P50</th>
+                    <th class="num">Disk</th>
+                  </tr>
+                </thead>
+                <tbody id="ablation-table-body"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Clean Modal for Managing/Downloading Local Models -->
+  <div class="modal-backdrop hidden" id="models-modal" role="dialog" aria-modal="true" aria-labelledby="models-modal-title">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="models-modal-title">Kelola Model (BitStream-CPU)</h2>
+        <button type="button" class="icon-btn" id="btn-close-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <p class="modal-sub">
+        Semua model disimpan dan disiapkan secara lokal di dalam <code>BitStream-CPU</code>.
+        Ruang disk bebas: <strong id="modal-disk-free">-- GB</strong>.
+      </p>
+      <div class="hf-add-box">
+        <label class="modal-section-label" for="hf-repo-input">Tambah dari Hugging Face</label>
+        <form id="hf-add-form" class="hf-add-form">
+          <input
+            type="text"
+            id="hf-repo-input"
+            class="text-input"
+            maxlength="200"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="ID repositori (mis. Qwen/Qwen2.5-1.5B-Instruct-GGUF)"
+          >
+          <button type="submit" class="btn-solid" id="btn-hf-search">Cari</button>
+        </form>
+        <div id="hf-search-status" class="hf-status hidden" role="status"></div>
+        <div id="hf-results-list" class="modal-list hf-results hidden"></div>
+      </div>
+      <div class="modal-section-label">Daftar Model</div>
+      <div id="modal-catalog-list" class="modal-list"></div>
+      <div id="modal-raw-box" class="modal-raw hidden">
+        <div class="sidebar-section-label">File .gguf mentah di BitStream-CPU</div>
+        <div id="modal-raw-list" class="modal-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

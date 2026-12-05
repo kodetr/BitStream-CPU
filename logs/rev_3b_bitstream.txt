@@ -1,0 +1,17 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen3b_bs | Threads: 4 | n_ctx: 512 | n_predict: 256 | L_pin: -1 | Repeats: 5
+Initial RSS: 7.5 MiB | PhysFootprint: 6.5 MiB | SysCompressed: 2015.3 MiB | SysSwap: 3628.9 MiB
+==================================================================================
+
+[BitStream-CPU Loaded: 36L, d_model=2048, d_ff=11008, L_pin=36/36, DIO=ON, SLUT=ON, Overlap=ON]
+  Load Time: 1632.4 ms | Non-FFN Size: 595.8 MiB | Pinned Base: 725.6 MiB | IO Double-Buf: 40.4 MiB
+  Live RSS: 1457.7 MiB | PhysFootprint: 1253.1 MiB | SysCompressed: 2277.4 MiB | SysSwap: 3628.9 MiB
+
+--- WikiText-2 Perplexity Comparison (chunks=32 x 256, 4064 scored tokens) ---
+  BitStream BP2+2-K Full-4b : PPL = 14.1681
+  BitStream BP2+2-K Base-2b : PPL = 34.6765 (draft-only)
+
+--- Reproducible LLM Quality Benchmark Suite (120 items) ---
+  [QA BitStream Base-2b       ] MMLU=14/50 (28.0%) | ARC=11/50 (22.0%) | GSM8K=4/20 (20.0%)
+  [QA BitStream Full-4b (d=0) ] MMLU=30/50 (60.0%) | ARC=35/50 (70.0%) | GSM8K=1/20 (5.0%)

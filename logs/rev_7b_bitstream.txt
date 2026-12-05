@@ -1,0 +1,62 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen7b_bs | Threads: 4 | n_ctx: 512 | n_predict: 128 | L_pin: -1 | Repeats: 5
+Initial RSS: 7.5 MiB | PhysFootprint: 6.4 MiB | SysCompressed: 428.5 MiB | SysSwap: 2131.3 MiB
+==================================================================================
+
+[BitStream-CPU Loaded: 28L, d_model=3584, d_ff=18944, L_pin=28/28, DIO=ON, SLUT=ON, Overlap=ON]
+  Load Time: 3421.5 ms | Non-FFN Size: 1167.3 MiB | Pinned Base: 1699.7 MiB | IO Double-Buf: 121.5 MiB
+  Live RSS: 2658.1 MiB | PhysFootprint: 2770.4 MiB | SysCompressed: 1231.2 MiB | SysSwap: 2115.3 MiB
+
+--- WikiText-2 Perplexity Comparison (chunks=16 x 256, 2032 scored tokens) ---
+  BitStream BP2+2-K Full-4b : PPL = 9.2201
+  BitStream BP2+2-K Base-2b : PPL = 35.8808 (draft-only)
+
+--- Reproducible LLM Quality Benchmark Suite (110 items) ---
+  [QA BitStream Base-2b       ] MMLU=18/50 (36.0%) | ARC=35/50 (70.0%) | GSM8K=0/10 (0.0%)
+  [QA BitStream Full-4b (d=0) ] MMLU=30/50 (60.0%) | ARC=36/50 (72.0%) | GSM8K=2/10 (20.0%)
+  [QA BitStream Spec (d=4)    ] MMLU=30/50 (60.0%) | ARC=36/50 (72.0%) | GSM8K=2/10 (20.0%)
+
+--- Numerical Equivalence, KL Divergence, KV-Rollback & 5-Run Repeatability ---
+  Batched Verify (d=4) vs d=0 (64 pos): MaxAE=8.528e-01 | MAE=9.138e-02 | MeanKL=5.644e-04 | MaxKL=5.291e-03 | Top1=100.00% | Top5=84.38%
+  Isolated KV-Rollback Consistency (N=1 after draft+rollback vs clean N=1): MaxErr=0.000e+00
+  Deterministic Repeatability (5 runs, 64 tok, d=4): 4/4 exact bit-for-bit matches
+
+--- Controlled Component Ablation & Leave-One-Out (Prose, 128 tok, L_pin=28/28) ---
+Variant                      | SLUT | Ovrlp |   d |  alpha |  tok/s | TTFT(ms) | P50/P95(ms) | SSD GB/t | KDisk GB/t
+-----------------------------+------+-------+-----+--------+--------+----------+-------------+----------+-----------
+A: BP2+2-K Only (d=0)        |  NO  |  NO   |   0 |  0.000 |   1.20 |   6108.2 | 798.6/1038.9 |    1.784 |      1.784
+B: +Shared-LUT (d=0)         |  YES |  NO   |   0 |  0.000 |   1.20 |   5926.9 | 797.3/1106.4 |    1.784 |      1.784
+C: +Overlap (d=0)            |  YES |  YES  |   0 |  0.000 |   1.59 |   5325.8 | 596.6/711.0 |    1.784 |      1.784
+D: +Fixed Spec (d=4)         |  YES |  YES  |   4 |  0.687 |   2.45 |   5342.4 | 273.8/1103.1 |    0.674 |      0.674
+E: +Adaptive d*              |  YES |  YES  |   4 |  0.690 |   2.45 |   5361.6 | 275.2/1084.7 |    0.688 |      0.688
+LOO: No Shared-LUT (d=4)     |  NO  |  YES  |   4 |  0.687 |   2.36 |   5478.4 | 273.9/1099.4 |    0.674 |      0.674
+LOO: No Overlap (d=4)        |  YES |  NO   |   4 |  0.687 |   1.48 |   6019.9 | 453.9/1830.0 |    0.674 |      0.674
+
+--- Draft-Depth Sensitivity Sweep (Prose, 128 tok, L_pin=28/28) ---
+  d |  alpha | E[Ntok] |  tok/s | P50/P95(ms) | SSD GB/tok | KDisk GB/tok
+  0 |  0.000 |    1.00 |   1.57 | 596.0/895.8 |      1.784 |        1.784
+  1 |  0.693 |    1.69 |   2.17 | 352.8/779.1 |      1.053 |        1.053
+  2 |  0.704 |    2.19 |   2.62 | 271.4/812.2 |      0.815 |        0.815
+  3 |  0.685 |    2.40 |   2.50 | 232.1/923.4 |      0.744 |        0.744
+  4 |  0.687 |    2.65 |   2.42 | 273.5/1089.4 |      0.674 |        0.674
+  5 |  0.700 |    2.95 |   2.21 | 325.3/1332.0 |      0.604 |        0.604
+  6 |  0.686 |    2.89 |   1.90 | 376.0/1514.4 |      0.618 |        0.618
+  8 |  0.713 |    3.17 |   1.81 | 466.4/1864.2 |      0.562 |        0.562
+ 10 |  0.696 |    3.17 |   1.52 | 563.8/2255.4 |      0.562 |        0.562
+ 12 |  0.680 |    3.02 |   1.24 | 527.0/2634.6 |      0.590 |        0.590
+ 16 |  0.683 |    3.10 |   0.92 | 753.8/3780.6 |      0.576 |        0.576
+
+--- Statistical Reliability (5 Repeats, Prose, 128 tok, L_pin=28/28) ---
+  Verify d=0: tok/s mean=1.582 sd=0.034 med=1.590 [1.524, 1.606] CI95=+/-0.042 | alpha=0.000 | TTFT=5330.8 ms | P50=598.1 P95=798.6 ms | SSD=1.784 KDisk=1.784 GB/t
+  Spec d=4  : tok/s mean=2.445 sd=0.060 med=2.481 [2.367, 2.495] CI95=+/-0.075 | alpha=0.687 | TTFT=5374.8 ms | P50=272.4 P95=1093.5 ms | SSD=0.674 KDisk=0.674 GB/t
+  Adapt     : tok/s mean=2.452 sd=0.121 med=2.487 [2.289, 2.576] CI95=+/-0.151 | alpha=0.694 | TTFT=5440.4 ms | P50=281.7 P95=1106.4 ms | SSD=0.702 KDisk=0.702 GB/t
+
+--- Multi-Domain Real Pretrained Generation (n_predict=128, DIO=ON) ---
+Domain           | Mode       | Match/128 | 1stDiff |  alpha | E[Ntok] |  tok/s | P50/P95 | SSD GB/t | KDisk GB/t | Reduct
+-----------------+------------+-----------+---------+--------+---------+--------+---------+----------+------------+-------
+Prose (Systems)  | Verify d=0 |  128/ 128 |      -1 |      - |    1.00 |   1.52 | 597/1304 |    1.784 |      1.784 |   0.0%
+Prose (Systems)  | Spec  d=3  |  112/ 128 |     111 |  0.685 |    2.40 |   2.63 | 236/921 |    0.744 |      0.744 |  58.3%
+Prose (Systems)  | Spec  d=4  |  112/ 128 |     111 |  0.687 |    2.65 |   2.41 | 271/1090 |    0.674 |      0.674 |  62.2%
+Prose (Systems)  | Spec  d=5  |  106/ 128 |     106 |  0.700 |    2.95 |   2.22 | 327/1330 |    0.604 |      0.604 |  66.1%
+Prose (Systems)  | Adapt d=4  |  122/ 128 |     114 |  0.690 |    2.59 |   2.47 | 273/1095 |    0.688 |      0.688 |  61.4%

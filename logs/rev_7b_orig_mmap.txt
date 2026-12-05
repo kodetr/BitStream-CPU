@@ -1,0 +1,15 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen7b_orig_mmap | Threads: 4 | n_ctx: 512 | n_predict: 128 | L_pin: -1 | Repeats: 5
+Initial RSS: 7.5 MiB | PhysFootprint: 6.4 MiB | SysCompressed: 2211.6 MiB | SysSwap: 44.4 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf, mode=MMAP)]
+  Load Time: 15044.7 ms | Params: 7.62B | Model Size: 4460.4 MiB
+  Loaded RSS: 1203.7 MiB | PhysFootprint: 4245.2 MiB | SysCompressed: 3856.1 MiB | SysSwap: 2622.2 MiB
+  Run 0 (127 tok): 6.25 tok/s | TTFT=3079.1 ms | ITL P50=82.3 ms, P95=785.6 ms | KernelDisk=0.000 GB/tok
+  Preview: 1. Temporal locality: Describe how temporal locality is leveraged in CPU cache hierarchies to minimize memory ...
+  Stats (5 runs): tok/s mean=9.526 sd=2.364 median=10.683 [6.246, 11.569] CI95=+/-2.935 | TTFT=1603.5 ms | P50=81.7 ms | P95=269.3 ms | KernelDisk=0.000 GB/tok
+  WikiText-2 PPL (chunks=16 x 256, 2032 scored toks): 8.7186
+  [QA Orig MMAP               ] MMLU=29/50 (58.0%) | ARC=36/50 (72.0%) | GSM8K=2/10 (20.0%)
+  Original Peak RSS: 4840.0 MiB | Live RSS: 4335.4 MiB | PhysFootprint: 4325.2 MiB | SysCompressed: 842.2 MiB | SysSwap: 1934.0 MiB

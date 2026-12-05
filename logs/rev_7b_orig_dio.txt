@@ -1,0 +1,13 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen7b_orig_dio | Threads: 4 | n_ctx: 512 | n_predict: 128 | L_pin: -1 | Repeats: 5
+Initial RSS: 2.9 MiB | PhysFootprint: 1.8 MiB | SysCompressed: 842.2 MiB | SysSwap: 1926.0 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/Qwen2.5-7B-Instruct-Q4_K_M.gguf, mode=DIRECT_IO)]
+  Load Time: 7102.1 ms | Params: 7.62B | Model Size: 4460.4 MiB
+  Loaded RSS: 889.2 MiB | PhysFootprint: 4534.8 MiB | SysCompressed: 3921.3 MiB | SysSwap: 2310.1 MiB
+  Run 0 (127 tok): 12.18 tok/s | TTFT=1698.9 ms | ITL P50=81.4 ms, P95=85.9 ms | KernelDisk=0.000 GB/tok
+  Preview: 1. Temporal locality: Describe how temporal locality is leveraged in CPU cache hierarchies to minimize memory ...
+  Stats (5 runs): tok/s mean=11.792 sd=0.398 median=11.749 [11.320, 12.207] CI95=+/-0.495 | TTFT=1323.3 ms | P50=81.6 ms | P95=90.2 ms | KernelDisk=0.000 GB/tok
+  Original Peak RSS: 4609.3 MiB | Live RSS: 4193.7 MiB | PhysFootprint: 4550.8 MiB | SysCompressed: 787.5 MiB | SysSwap: 2131.3 MiB

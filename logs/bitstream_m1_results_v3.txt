@@ -1,0 +1,136 @@
+====================================================================
+BitStream-CPU Hardware Prototype Benchmark (Pure-CPU, No GPU)
+Compute threads: 4 | Temp NVMe dir: /Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch | Initial RSS: 2.4 MiB
+====================================================================
+
+====================================================================
+EXP 1: Variable-Grid BP2+2 Quantization & ARM NEON Shared-LUT Accuracy
+====================================================================
+Matrix: 256x2048 (heavy-tail weights + 2% salient channels H_kk=25)
+Method                             | Base-2b NMSE | Base Cos | Full-4b NMSE | Full Cos
+-----------------------------------+--------------+----------+--------------+---------
+Naive Q4_0 + MSB-2 Truncation      |     0.170250 |  0.91849 |     0.009809 |  0.99512
+BitStream BP2+2 (Unweighted, H-ev) |     0.146266 |  0.92500 |     0.022679 |  0.98872
+BitStream BP2+2 (Hessian/imatrix)  |     0.121027 |  0.93754 |     0.019518 |  0.99022
+-> Base-2b NMSE reduction vs Naive Q4_0 truncation: 1.41x lower error!
+-> Full-4b NMSE reduction vs Q4_0                 : 0.50x lower error!
+Kernel Check (N=1, 4 threads): LUT-Base vs Ref NMSE = 0.000055 | Shared-LUT-Full vs Ref NMSE = 0.000056
+Kernel Check (N=5, 4 threads): LUT-Base vs Ref NMSE = 0.000061 | Shared-LUT-Full vs Ref NMSE = 0.000061
+
+====================================================================
+EXP 2: Pure-CPU Kernel Microbenchmark (ARM NEON Shared-LUT vs ggml) [t=4]
+====================================================================
+
+Shape: Qwen2.5-7B  FFN gate/up (18944x3584)
+  N | ggml Q4_0 (ms) | ggml Q2_0 (ms) | BS Base-2b (ms) | BS 4b SharedLUT (ms) | BS 4b SepLUT (ms) | Base vs Q4_0
+----+----------------+----------------+-----------------+----------------------+-------------------+-------------
+  1 |           0.91 |           0.82 |            0.34 |                 0.73 |              0.71 |       2.66x
+  2 |           0.86 |           1.57 |            0.84 |                 1.68 |              1.69 |       1.01x
+  4 |           1.69 |           2.97 |            1.30 |                 2.60 |              2.62 |       1.30x
+  6 |           2.14 |           4.42 |            1.54 |                 2.88 |              2.91 |       1.39x
+  8 |           3.11 |           5.82 |            1.82 |                 3.46 |              3.52 |       1.71x
+
+Shape: Qwen2.5-14B FFN gate/up (13824x5120)
+  N | ggml Q4_0 (ms) | ggml Q2_0 (ms) | BS Base-2b (ms) | BS 4b SharedLUT (ms) | BS 4b SepLUT (ms) | Base vs Q4_0
+----+----------------+----------------+-----------------+----------------------+-------------------+-------------
+  1 |           0.89 |           0.88 |            0.35 |                 0.73 |              0.71 |       2.54x
+  2 |           0.93 |           1.59 |            0.89 |                 1.78 |              1.78 |       1.04x
+  4 |           1.85 |           3.09 |            1.38 |                 2.71 |              2.74 |       1.34x
+  6 |           2.12 |           4.65 |            1.67 |                 3.11 |              3.15 |       1.27x
+  8 |           3.17 |           6.16 |            2.03 |                 3.89 |              3.96 |       1.56x
+
+====================================================================
+EXP 3: macOS llama_file Direct I/O Verification & Real NVMe Scaling
+====================================================================
+Writing 1.0 GiB uncached aligned file to NVMe (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/bs_exp3_nvme_1gb.bin)...
+libllama llama_file Direct I/O check: has_direct_io=TRUE, alignment=4096 bytes, size=1.00 GiB
+libllama llama_file Direct I/O byte-exact check: PASS
+
+Uncached NVMe F_NOCACHE Read Throughput (1.0 GiB, 64 MiB aligned blocks):
+IO Threads | Elapsed (ms) | Effective NVMe Bandwidth (GB/s) | Direct I/O Active
+-----------+--------------+---------------------------------+------------------
+         1 |        317.7 |                            3.38 | YES
+         2 |        350.0 |                            3.07 | YES
+         4 |        368.5 |                            2.91 | YES
+         8 |        406.4 |                            2.64 | YES
+-> Best NVMe uncached bandwidth: 3.38 GB/s at 1 I/O threads
+
+====================================================================
+EXP 4 (Qwen2.5-7B): End-to-End Full-Scale Layer Streaming on Apple M1 8GB
+====================================================================
+Model dims : Qwen2.5-7B (L=28, d_model=3584, d_ff=18944)
+Per-layer  : 3 FFN matrices (gate+up+down), 2-bit base = 54.63 MiB, 2-bit res = 54.63 MiB (aligned 54.69 MiB)
+Full 28L   : FFN Base (RAM) = 1.49 GiB | FFN Res (SSD) = 1.50 GiB | Pure 4-bit Weights = 3.71 GiB
+Allocating all 28 layers of 2-bit FFN Base in RAM (1.49 GiB)...
+Writing genuine 1.50 GiB uncached .bsres sidecar to NVMe SSD...
+Double-buffer size: 109.38 MiB (2 layers) | Direct I/O active: YES | Current RSS: 1382.7 MiB
+
+--- Measured Core Latencies (28 layers Qwen2.5-7B, 4 compute threads, 1 IO threads) ---
+Attention 4-bit (28L, 1 tok, ggml Q4_0)   :    26.9 ms
+Draft 2-bit Base (Shared-OS 28L alloc)    :    41.6 ms FFN (Total = 68.5 ms -> 14.60 tok/s)
+Draft 2-bit Base (Clean Uncompressed DRAM):    31.8 ms FFN (Total = 58.7 ms -> 17.03 tok/s draft speed!)
+Baseline Q4_0 Full-SSD (28L, 1 tok)       : Compute=271.4 ms | SSD(3.21 GB)=950.2 ms | Serial=1221.6 ms (0.82 tok/s) | Ideal-Overlap=950.2 ms (1.05 tok/s)
+
+--- Overlap Ablation (N=1, 28 layers, real 1.61 GB NVMe residual read) ---
+BitStream Verify (No-Overlap)          : Wall =   892.2 ms (Raw SSD IO = 513.3 ms) -> 1.12 tok/s
+BitStream Verify (Full Double-Buf Ov)  : Wall =   577.5 ms (Raw SSD IO = 515.0 ms) -> 1.73 tok/s (1.55x vs No-Overlap)
+
+--- Self-Speculative Sweep (Qwen2.5-7B 28L: Shared-OS vs Clean-DRAM Draft + Real NVMe Verify) ---
+ d | N=d+1 | VerWall(ms) | RawSSD(ms) | Shared-OS tok/s (a=0.75) | Clean-DRAM tok/s (a=0.65 / 0.75 / 0.85) | SSD GB/tok (a=0.75)
+---+-------+-------------+------------+--------------------------+-----------------------------------------+--------------------
+ 0 |     1 |       577.5 |      515.0 |                     1.73 |        1.89 /       1.89 /       1.89 |               1.61
+ 1 |     2 |       583.0 |      501.0 |                     2.69 |        2.87 /       3.04 /       3.22 |               0.92
+ 2 |     3 |       607.3 |      501.1 |                     3.11 |        3.27 /       3.65 /       4.06 |               0.69
+ 3 |     4 |       710.3 |      509.6 |                     2.99 |        3.35 /       3.90 /       4.55 |               0.59
+ 4 |     5 |       592.5 |      501.4 |                     3.52 |        3.36 /       4.06 /       4.94 |               0.53
+ 6 |     7 |       624.7 |      499.1 |                     3.35 |        3.14 /       4.00 /       5.23 |               0.46
+ 8 |     9 |       679.7 |      502.9 |                     3.01 |        2.83 /       3.75 /       5.19 |               0.43
+
+--- Summary (Qwen2.5-7B 28L, Dedicated 8GB RAM Clean-DRAM + Real 3.38 GB/s NVMe) ---
+alpha=0.65 | Pred d*=3 | Best d=4 -> 3.36 tok/s | Speedup: 4.11x (vs Q4 DIO serial), 3.19x (vs Q4 DIO overlap) | SSD Read Reduction: 80.2%
+alpha=0.75 | Pred d*=4 | Best d=4 -> 4.06 tok/s | Speedup: 4.96x (vs Q4 DIO serial), 3.86x (vs Q4 DIO overlap) | SSD Read Reduction: 83.6%
+alpha=0.85 | Pred d*=7 | Best d=6 -> 5.23 tok/s | Speedup: 6.39x (vs Q4 DIO serial), 4.97x (vs Q4 DIO overlap) | SSD Read Reduction: 89.0%
+
+Process Memory Telemetry (Qwen2.5-7B 28L FFN Base + 2-Layer Double Buffer):
+Current RSS = 1502.4 MiB | Peak RSS = 1572.6 MiB
+
+====================================================================
+EXP 4 (Qwen2.5-14B): End-to-End Full-Scale Layer Streaming on Apple M1 8GB
+====================================================================
+Model dims : Qwen2.5-14B (L=48, d_model=5120, d_ff=13824)
+Per-layer  : 3 FFN matrices (gate+up+down), 2-bit base = 56.95 MiB, 2-bit res = 56.95 MiB (aligned 57.00 MiB)
+Full 48L   : FFN Base (RAM) = 2.67 GiB | FFN Res (SSD) = 2.67 GiB | Pure 4-bit Weights = 6.69 GiB
+Allocating all 48 layers of 2-bit FFN Base in RAM (2.67 GiB)...
+Writing genuine 2.67 GiB uncached .bsres sidecar to NVMe SSD...
+Double-buffer size: 114.00 MiB (2 layers) | Direct I/O active: YES | Current RSS: 1356.0 MiB
+
+--- Measured Core Latencies (48 layers Qwen2.5-14B, 4 compute threads, 1 IO threads) ---
+Attention 4-bit (48L, 1 tok, ggml Q4_0)   :    83.3 ms
+Draft 2-bit Base (Shared-OS 48L alloc)    :   632.4 ms FFN (Total = 715.7 ms -> 1.40 tok/s)
+Draft 2-bit Base (Clean Uncompressed DRAM):    80.7 ms FFN (Total = 164.0 ms -> 6.10 tok/s draft speed!)
+Baseline Q4_0 Full-SSD (48L, 1 tok)       : Compute=194.9 ms | SSD(5.74 GB)=1697.7 ms | Serial=1892.6 ms (0.53 tok/s) | Ideal-Overlap=1697.7 ms (0.59 tok/s)
+
+--- Overlap Ablation (N=1, 48 layers, real 2.87 GB NVMe residual read) ---
+BitStream Verify (No-Overlap)          : Wall =  1649.8 ms (Raw SSD IO = 885.3 ms) -> 0.61 tok/s
+BitStream Verify (Full Double-Buf Ov)  : Wall =   993.0 ms (Raw SSD IO = 872.2 ms) -> 1.01 tok/s (1.66x vs No-Overlap)
+
+--- Self-Speculative Sweep (Qwen2.5-14B 48L: Shared-OS vs Clean-DRAM Draft + Real NVMe Verify) ---
+ d | N=d+1 | VerWall(ms) | RawSSD(ms) | Shared-OS tok/s (a=0.75) | Clean-DRAM tok/s (a=0.65 / 0.75 / 0.85) | SSD GB/tok (a=0.75)
+---+-------+-------------+------------+--------------------------+-----------------------------------------+--------------------
+ 0 |     1 |       993.0 |      872.2 |                     1.01 |        1.11 /       1.11 /       1.11 |               2.87
+ 1 |     2 |       995.2 |      860.6 |                     1.02 |        1.57 /       1.67 /       1.76 |               1.64
+ 2 |     3 |      1067.8 |      883.0 |                     0.93 |        1.67 /       1.87 /       2.08 |               1.24
+ 3 |     4 |      1096.5 |      872.5 |                     0.84 |        1.69 /       1.97 /       2.29 |               1.05
+ 4 |     5 |      1144.8 |      867.1 |                     0.76 |        1.63 /       1.97 /       2.39 |               0.94
+ 6 |     7 |      1734.3 |      881.5 |                     0.57 |        1.44 /       1.83 /       2.39 |               0.83
+ 8 |     9 |      1732.8 |      905.9 |                     0.50 |        1.25 /       1.65 /       2.28 |               0.78
+
+--- Summary (Qwen2.5-14B 48L, Dedicated 8GB RAM Clean-DRAM + Real 3.38 GB/s NVMe) ---
+alpha=0.65 | Pred d*=2 | Best d=3 -> 1.69 tok/s | Speedup: 3.19x (vs Q4 DIO serial), 2.87x (vs Q4 DIO overlap) | SSD Read Reduction: 78.7%
+alpha=0.75 | Pred d*=3 | Best d=4 -> 1.97 tok/s | Speedup: 3.73x (vs Q4 DIO serial), 3.34x (vs Q4 DIO overlap) | SSD Read Reduction: 83.6%
+alpha=0.85 | Pred d*=4 | Best d=6 -> 2.39 tok/s | Speedup: 4.53x (vs Q4 DIO serial), 4.06x (vs Q4 DIO overlap) | SSD Read Reduction: 89.0%
+
+Process Memory Telemetry (Qwen2.5-14B 48L FFN Base + 2-Layer Double Buffer):
+Current RSS = 1227.9 MiB | Peak RSS = 1572.6 MiB
+
+All temporary NVMe files cleaned up. Final Peak RSS: 1572.6 MiB

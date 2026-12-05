@@ -1,0 +1,12 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen14b_orig_mmap | Threads: 4 | n_ctx: 512 | n_predict: 16 | L_pin: -1 | Repeats: 1
+Initial RSS: 2.9 MiB | PhysFootprint: 1.8 MiB | SysCompressed: 436.8 MiB | SysSwap: 5577.7 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/Qwen2.5-14B-Instruct-Q4_K_M.gguf, mode=MMAP)]
+  Load Time: 36506.9 ms | Params: 14.77B | Model Size: 8566.0 MiB
+  Loaded RSS: 931.8 MiB | PhysFootprint: 8297.0 MiB | SysCompressed: 3675.3 MiB | SysSwap: 6708.6 MiB
+  Run 0 (15 tok): 0.04 tok/s | TTFT=26030.0 ms | ITL P50=25306.2 ms, P95=34614.7 ms | KernelDisk=8.588 GB/tok
+  Preview: When running large neural networks under tight RAM constraints, the interaction between modern CPU cache...
+  Original Peak RSS: 3542.2 MiB | Live RSS: 1353.8 MiB | PhysFootprint: 8310.8 MiB | SysCompressed: 3818.9 MiB | SysSwap: 5068.1 MiB

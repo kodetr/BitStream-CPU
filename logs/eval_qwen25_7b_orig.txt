@@ -1,0 +1,12 @@
+======================================================================
+BitStream-CPU Real Pretrained Model Evaluation (Pure-CPU, No GPU)
+Threads: 4 | n_predict: 64 | L_pin: -1 | Initial RSS: 7.3 MiB
+======================================================================
+...................................................................................
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-7b-q4km.gguf, dio=OFF)]
+  Loaded RSS: 585.6 MiB
+  Decode (63 tok, Prose): 0.77 tok/s (1307.0 ms/tok)
+  Preview: 1. Temporal locality: Describe how temporal locality is leveraged in CPU cache hierarchies to minimize memory ...
+  WikiText-2 PPL (10 chunks x 256, 1270 scored toks): 8.3975
+  Original Peak RSS: 4275.1 MiB | Live RSS: 840.8 MiB

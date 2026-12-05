@@ -1,0 +1,13 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen3b_orig_dio | Threads: 4 | n_ctx: 512 | n_predict: 256 | L_pin: -1 | Repeats: 5
+Initial RSS: 2.9 MiB | PhysFootprint: 1.8 MiB | SysCompressed: 2391.5 MiB | SysSwap: 3517.8 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-instruct-q4_k_m.gguf, mode=DIRECT_IO)]
+  Load Time: 2964.6 ms | Params: 3.40B | Model Size: 2001.7 MiB
+  Loaded RSS: 507.7 MiB | PhysFootprint: 2066.8 MiB | SysCompressed: 3871.9 MiB | SysSwap: 3564.7 MiB
+  Run 0 (255 tok): 26.23 tok/s | TTFT=804.3 ms | ITL P50=37.5 ms, P95=43.4 ms | KernelDisk=0.000 GB/tok
+  Preview: Modern CPUs have multiple levels of cache to reduce memory latency. The L1 cache is the fastest but smallest, ...
+  Stats (5 runs): tok/s mean=25.687 sd=1.103 median=26.228 [23.772, 26.408] CI95=+/-1.369 | TTFT=570.8 ms | P50=37.5 ms | P95=42.8 ms | KernelDisk=0.000 GB/tok
+  Original Peak RSS: 2079.2 MiB | Live RSS: 1863.4 MiB | PhysFootprint: 2076.0 MiB | SysCompressed: 2208.4 MiB | SysSwap: 3628.9 MiB

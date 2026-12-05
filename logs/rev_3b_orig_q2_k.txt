@@ -1,0 +1,15 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen3b_q2_k | Threads: 4 | n_ctx: 512 | n_predict: 256 | L_pin: -1 | Repeats: 5
+Initial RSS: 7.5 MiB | PhysFootprint: 6.3 MiB | SysCompressed: 1675.9 MiB | SysSwap: 44.4 MiB
+==================================================================================
+
+[Baseline: Original Pretrained GGUF (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-instruct-q2_k.gguf, mode=MMAP)]
+  Load Time: 837.1 ms | Params: 3.40B | Model Size: 1307.4 MiB
+  Loaded RSS: 344.1 MiB | PhysFootprint: 317.8 MiB | SysCompressed: 1675.8 MiB | SysSwap: 44.4 MiB
+  Run 0 (255 tok): 26.39 tok/s | TTFT=2868.0 ms | ITL P50=37.3 ms, P95=39.2 ms | KernelDisk=0.000 GB/tok
+  Preview: 1. How does the CPU cache hierarchy (L1, L2, L3) interact with the RAM constraints of the neural network? 2. H...
+  Stats (5 runs): tok/s mean=26.513 sd=0.106 median=26.510 [26.390, 26.639] CI95=+/-0.132 | TTFT=1745.0 ms | P50=37.4 ms | P95=39.2 ms | KernelDisk=0.000 GB/tok
+  WikiText-2 PPL (chunks=32 x 256, 4064 scored toks): 20.9772
+  [QA Orig MMAP               ] MMLU=19/50 (38.0%) | ARC=34/50 (68.0%) | GSM8K=2/20 (10.0%)
+  Original Peak RSS: 1436.8 MiB | Live RSS: 1436.7 MiB | PhysFootprint: 397.6 MiB | SysCompressed: 1876.4 MiB | SysSwap: 44.4 MiB

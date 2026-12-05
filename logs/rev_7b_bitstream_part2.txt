@@ -1,0 +1,44 @@
+==================================================================================
+BitStream-CPU Comprehensive Hardware Evaluation (Pure-CPU, No GPU)
+Tag: qwen7b_bs_p2 | Threads: 4 | n_ctx: 512 | n_predict: 128 | L_pin: -1 | Repeats: 1
+Initial RSS: 7.2 MiB | PhysFootprint: 6.2 MiB | SysCompressed: 2119.0 MiB | SysSwap: 1096.8 MiB
+==================================================================================
+
+[BitStream-CPU Loaded: 28L, d_model=3584, d_ff=18944, L_pin=28/28, DIO=ON, SLUT=ON, Overlap=ON]
+  Load Time: 4878.7 ms | Non-FFN Size: 1167.3 MiB | Pinned Base: 1699.7 MiB | IO Double-Buf: 121.5 MiB
+  Live RSS: 1402.5 MiB | PhysFootprint: 2769.8 MiB | SysCompressed: 3755.6 MiB | SysSwap: 2409.9 MiB
+
+--- Multi-Domain Real Pretrained Generation (n_predict=128, DIO=ON) ---
+Domain           | Mode       | Match/128 | 1stDiff |  alpha | E[Ntok] |  tok/s | P50/P95 | SSD GB/t | KDisk GB/t | Reduct
+-----------------+------------+-----------+---------+--------+---------+--------+---------+----------+------------+-------
+Prose (Systems)  | Verify d=0 |  128/ 128 |      -1 |      - |    1.00 |   1.47 | 603/1336 |    1.784 |      1.784 |   0.0%
+Prose (Systems)  | Spec  d=3  |  112/ 128 |     111 |  0.685 |    2.40 |   2.36 | 306/938 |    0.744 |      0.744 |  58.3%
+Prose (Systems)  | Spec  d=4  |  112/ 128 |     111 |  0.687 |    2.65 |   2.38 | 278/1112 |    0.674 |      0.674 |  62.2%
+Prose (Systems)  | Spec  d=5  |  106/ 128 |     106 |  0.700 |    2.95 |   2.05 | 328/1335 |    0.604 |      0.604 |  66.1%
+Prose (Systems)  | Adapt d=3  |  122/ 128 |     114 |  0.701 |    2.44 |   2.42 | 299/929 |    0.730 |      0.730 |  59.1%
+Code (Python)    | Verify d=0 |  128/ 128 |      -1 |      - |    1.00 |   1.41 | 607/1185 |    1.784 |      1.784 |   0.0%
+Code (Python)    | Spec  d=3  |   55/ 128 |      55 |  0.873 |    3.34 |   3.44 | 243/505 |    0.534 |      0.534 |  70.1%
+Code (Python)    | Spec  d=4  |   55/ 128 |      55 |  0.852 |    3.63 |   2.77 | 260/648 |    0.492 |      0.492 |  72.4%
+Code (Python)    | Spec  d=5  |   55/ 128 |      55 |  0.860 |    4.38 |   2.78 | 276/783 |    0.407 |      0.407 |  77.2%
+Code (Python)    | Adapt d=4  |   55/ 128 |      55 |  0.879 |    3.17 |   2.83 | 277/563 |    0.562 |      0.562 |  68.5%
+Math (Reasoning) | Verify d=0 |  128/ 128 |      -1 |      - |    1.00 |   1.51 | 607/1028 |    1.784 |      1.784 |   0.0%
+Math (Reasoning) | Spec  d=3  |   36/ 128 |      35 |  0.710 |    2.49 |   2.16 | 321/1142 |    0.716 |      0.716 |  59.8%
+Math (Reasoning) | Spec  d=4  |   38/ 128 |      35 |  0.775 |    3.10 |   2.27 | 277/1261 |    0.576 |      0.576 |  67.7%
+Math (Reasoning) | Spec  d=5  |   38/ 128 |      35 |  0.757 |    3.17 |   2.33 | 254/1351 |    0.562 |      0.562 |  68.5%
+Math (Reasoning) | Adapt d=5  |   71/ 128 |      57 |  0.783 |    2.89 |   2.80 | 252/1036 |    0.618 |      0.618 |  65.4%
+
+Summary (Mean across 3 domains, d=4, 128 tokens): alpha=0.771 | E[N_tok]=3.12 | tok/s=2.47 (1.69x vs d=0 1.46 tok/s) | Peak RSS=3052.2 MiB | Phys=2801.4 MiB
+
+--- Context-Length Scalability Sweep (d=4, 64 generated tokens) ---
+  n_ctx | PromptTok | TTFT(ms) |  tok/s | P50/P95(ms) | LiveRSS | PhysFoot | SysComp | SysSwap
+    512 |       432 |  46200.6 |   1.88 | 303.6/1157.3 |  2742.8 |   2803.3 |  1354.1 |  3194.1
+   1024 |       944 | 107764.4 |   1.85 | 307.6/1431.6 |  2768.8 |   2833.3 |   541.5 |  3865.5
+   2048 |      1968 | 217433.8 |   2.02 | 417.9/1256.7 |  2830.4 |   2889.2 |  1383.4 |  2490.6
+   4096 |      4016 | 446980.2 |   1.46 | 508.5/1518.2 |  2958.5 |   3001.5 |  1030.9 |  2733.2
+
+--- Real Pretrained Extreme-RAM Static Layer-Pinned Tiering Sweep (d=4, Prose 128 tok) ---
+  L_pin= 0/28 | Pinned=0.0 MiB | LiveRSS=1464.9 MiB | Phys=1214.3 MiB | Comp=635.8 | Swap=2493.2 | Match=128/128 | alpha=0.687 | 0.71 tok/s | SSD=3.904 KDisk=3.904 GB/t
+  L_pin= 7/28 | Pinned=424.9 MiB | LiveRSS=1594.0 MiB | Phys=1637.7 MiB | Comp=768.8 | Swap=2453.2 | Match=128/128 | alpha=0.687 | 0.88 tok/s | SSD=3.097 KDisk=3.095 GB/t
+  L_pin=14/28 | Pinned=849.8 MiB | LiveRSS=1995.5 MiB | Phys=2065.7 MiB | Comp=1346.6 | Swap=2429.2 | Match=128/128 | alpha=0.687 | 1.05 tok/s | SSD=2.289 KDisk=2.289 GB/t
+  L_pin=21/28 | Pinned=1274.8 MiB | LiveRSS=2419.4 MiB | Phys=2489.9 MiB | Comp=1726.8 | Swap=2397.2 | Match=128/128 | alpha=0.687 | 1.39 tok/s | SSD=1.482 KDisk=1.481 GB/t
+  L_pin=28/28 | Pinned=1699.7 MiB | LiveRSS=2737.7 MiB | Phys=2793.1 MiB | Comp=1414.4 | Swap=2389.2 | Match=128/128 | alpha=0.687 | 2.12 tok/s | SSD=0.674 KDisk=0.674 GB/t

@@ -1,0 +1,32 @@
+=== Hardware & OS ===
+Darwin tanwirs-MacBook-Pro.local 22.6.0 Darwin Kernel Version 22.6.0: Mon Feb 19 19:43:41 PST 2024; root:xnu-8796.141.3.704.6~1/RELEASE_ARM64_T8103 arm64
+ProductName:		macOS
+ProductVersion:		13.6.6
+BuildVersion:		22G630
+Apple M1
+8
+4
+4
+8589934592
+vm.swapusage: total = 5120.00M  used = 3906.88M  free = 1213.12M  (encrypted)
+=== Compiler & CMake ===
+Apple clang version 14.0.3 (clang-1403.0.22.14.1)
+Target: arm64-apple-darwin22.6.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+cmake version 4.4.2
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+Python 3.10.0
+=== llama.cpp Build Flags ===
+CMAKE_BUILD_TYPE:STRING=Release
+GGML_ACCELERATE:BOOL=OFF
+GGML_BLAS:BOOL=OFF
+GGML_BLAS_VENDOR:STRING=Apple
+GGML_METAL:BOOL=OFF
+GGML_METAL_EMBED_LIBRARY:BOOL=OFF
+GGML_METAL_MACOSX_VERSION_MIN:STRING=
+GGML_METAL_NDEBUG:BOOL=OFF
+GGML_METAL_SHADER_DEBUG:BOOL=OFF
+GGML_METAL_STD:STRING=
+GGML_METAL_TARGET_OS:STRING=macos

@@ -1,0 +1,38 @@
+=== BitStream-CPU End-to-End llama.cpp Integration Test ===
+Synthetic Llama GGUF: 4L, d_model=256, d_ff=512, vocab=256, heads=4/2 (GQA)
+
+[1/6] GGUF Split & BP2+2-K Quantization
+  Input full GGUF  : 9.53 MiB
+  Output base GGUF : 3.53 MiB (FFN stripped, bitstream.ffn_external=true)
+  Output .bsbase   : 0.56 MiB (64 KiB aligned=YES)
+  Output .bsres    : 0.56 MiB (64 KiB aligned=YES)
+  Avg FFN NMSE     : Base-2b=0.10888 (cos=0.94468), Full-4b=0.00834 (cos=0.99588)
+  -> PASS
+
+[2a/6] Kernel Batch Invariance (Identical X): max|N=1 - N=5|=0.00e+00, max|N=1 - N=32|=0.00e+00
+[2b/6] Exact Lossless Self-Speculative Equivalence (Full RAM Base, L_pin=4/4, 256 tokens)
+  Direct Verify (d=0)  : 256 toks, verify_passes=255, SSD=127.50 MiB
+  Self-Spec (d=4)      : 167/256 EXACT MATCH, alpha=0.286, E[N_tok]=1.39, verify_passes=184, SSD=92.00 MiB (1.39x less I/O)
+  Self-Spec (adaptive) : 256/256 EXACT MATCH, alpha=0.330, E[N_tok]=1.33, final_d=1
+[3/6] Static Layer-Pinned Small-RAM Tiering Equivalence (L_pin=2/4 and L_pin=0/4)
+  L_pin=2/4 (Pinned RAM=0.23 MiB) : 256/256 BIT-EXACT MATCH vs L_pin=4/4, alpha=0.286, E[N_tok]=1.39
+  L_pin=0/4 (Pinned RAM=0.00 MiB) : 256/256 BIT-EXACT MATCH vs L_pin=4/4, alpha=0.286, E[N_tok]=1.39
+  -> PASS (100% exact match under tiered NVMe overflow)
+
+[4/6] Stochastic Rejection Sampling & Distribution Equivalence (temp=0.8, d=4)
+  Generated 64 valid tokens, alpha=0.768, E[N_tok]=3.15
+  50k-draw Monte Carlo: TVD(p_spec, p_target)=0.02591 | alpha_emp=0.8362 vs alpha_theory=0.8363
+  -> PASS
+
+[5/6] Numerical Equivalence, KL Divergence, KV-Rollback & Repeatability (64 pos, d=4)
+  Logits MaxAE=2.856e-02 | MAE=3.697e-03 | Mean KL=1.384e-05 (Max=3.600e-05)
+  Top-1 Agree=98.44% | Top-5 Agree=87.50% | Isolated KV-Rollback MaxErr=0.000e+00
+  Deterministic Repeatability (5 runs, 64 tok): 4/4 exact matches vs run 0
+  -> PASS
+
+[6/6] End-to-End Logit Fidelity vs Unsplit FP32 GGUF
+  BitStream Full-4b Verify vs FP32 : cosine=0.99206, top-1=46 (FP32=46, match=YES)
+  BitStream Base-2b Draft  vs FP32 : cosine=0.90715, top-1=46 (FP32=46, match=YES)
+  -> PASS
+
+ALL 6 END-TO-END INTEGRATION TESTS PASSED!

@@ -1,0 +1,5 @@
+Splitting /Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-instruct-q4_k_m.gguf -> (/Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-bs.gguf, /Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-bs.bsbase, /Users/labtanwir/.gemini/antigravity/brain/d2e6a329-5d79-4c1a-9fbf-145089935226/scratch/models/qwen2.5-3b-bs.bsres) with BP2+2-K (lambda=0.15, iter=6)...
+Done! Layers=36, d_model=2048, d_ff=11008
+  Avg Base-2b NMSE = 0.111051 (Cos 0.94379)
+  Avg Full-4b NMSE = 0.006035 (Cos 0.99700)
+  Sizes: input=2007.42 MiB -> base.gguf=601.52 MiB, .bsbase=726.81 MiB (RAM), .bsres=726.81 MiB (SSD)
