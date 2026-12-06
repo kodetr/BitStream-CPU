@@ -14,7 +14,8 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyBboxPatch
+from matplotlib.lines import Line2D
+from matplotlib.patches import FancyBboxPatch, Patch, Polygon, Rectangle
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -89,157 +90,477 @@ def arrow(
                 arrowprops=dict(arrowstyle="-|>,head_width=0.22,head_length=0.32",
                                 color=color, lw=lw, linestyle=ls))
 
+def _bw_panel(
+    ax: Axes,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    title: str,
+    header_h: float = 0.42,
+    fs: float = 8.6,
+) -> None:
+    ax.add_patch(Rectangle((x, y), w, h, facecolor="#FFFFFF", edgecolor="#000000", linewidth=1.25, zorder=1))
+    ax.add_patch(Rectangle((x, y + h - header_h), w, header_h, facecolor="#000000", edgecolor="#000000", linewidth=1.25, zorder=2))
+    ax.text(x + w / 2.0, y + h - header_h / 2.0, title, ha="center", va="center",
+            fontsize=fs, fontweight="bold", color="#FFFFFF", zorder=3)
+
+
+def _bw_box(
+    ax: Axes,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    title: str,
+    body: str,
+    double: bool = False,
+    dashed: bool = False,
+    title_fs: float = 8.0,
+    body_fs: float = 7.4,
+    lh_b: float = 0.205,
+) -> None:
+    ax.add_patch(Rectangle(
+        (x, y), w, h,
+        facecolor="#FFFFFF",
+        edgecolor="#000000",
+        linewidth=1.25 if double else 0.95,
+        linestyle="--" if dashed else "-",
+        zorder=2,
+    ))
+    if double:
+        inset = 0.055
+        ax.add_patch(Rectangle(
+            (x + inset, y + inset), w - 2.0 * inset, h - 2.0 * inset,
+            facecolor="none", edgecolor="#000000", linewidth=0.55, zorder=2,
+        ))
+
+    title_lines = title.split("\n")
+    body_lines = body.split("\n") if body else []
+    n_t = len(title_lines)
+    n_b = len(body_lines)
+    lh_t = 0.215
+    gap = 0.06 if body_lines else 0.0
+    total_h = n_t * lh_t + gap + n_b * lh_b
+    top_y = y + h / 2.0 + total_h / 2.0
+
+    for i, line in enumerate(title_lines):
+        cy = top_y - (i + 0.5) * lh_t
+        ax.text(x + w / 2.0, cy, line, ha="center", va="center",
+                fontsize=title_fs, fontweight="bold", color="#000000", zorder=4)
+
+    body_top = top_y - n_t * lh_t - gap
+    for j, line in enumerate(body_lines):
+        cy = body_top - (j + 0.5) * lh_b
+        ax.text(x + w / 2.0, cy, line, ha="center", va="center",
+                fontsize=body_fs, fontweight="normal", color="#000000", zorder=4)
+
+
+def _ortho_arrow(
+    ax: Axes,
+    pts: list[tuple[float, float]],
+    lw: float = 1.05,
+    ls: str = "-",
+    head_len: float = 0.145,
+    head_half_w: float = 0.062,
+    zorder: int = 3,
+    color: str = "#000000",
+) -> None:
+    x_prev, y_prev = pts[-2]
+    x_end, y_end = pts[-1]
+    dx = x_end - x_prev
+    dy = y_end - y_prev
+    seg_len = float(np.hypot(dx, dy))
+    ux = dx / seg_len if seg_len > 0.0 else 0.0
+    uy = dy / seg_len if seg_len > 0.0 else 0.0
+
+    base_x = x_end - ux * head_len
+    base_y = y_end - uy * head_len
+    shaft_pts = [*pts[:-1], (base_x, base_y)]
+    xs = [p[0] for p in shaft_pts]
+    ys = [p[1] for p in shaft_pts]
+    ax.plot(xs, ys, color=color, linewidth=lw, linestyle=ls,
+            solid_capstyle="butt", solid_joinstyle="miter", zorder=zorder)
+
+    px, py = -uy, ux
+    tri = [
+        (x_end, y_end),
+        (base_x + px * head_half_w, base_y + py * head_half_w),
+        (base_x - px * head_half_w, base_y - py * head_half_w),
+    ]
+    ax.add_patch(Polygon(tri, closed=True, facecolor=color, edgecolor=color,
+                         linewidth=0.4, zorder=zorder + 1))
+
+
+def _styled_box(
+    ax: Axes,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    title: str,
+    body: str,
+    fc: str = "#FFFFFF",
+    ec: str = "#222222",
+    double: bool = False,
+    title_fs: float = 8.2,
+    body_fs: float = 7.6,
+    lh_t: float = 0.25,
+    lh_b: float = 0.24,
+) -> None:
+    ax.add_patch(Rectangle(
+        (x, y), w, h,
+        facecolor=fc,
+        edgecolor=ec,
+        linewidth=1.3 if double else 1.05,
+        zorder=2,
+    ))
+    if double:
+        inset_x = 0.068
+        inset_y = 0.050
+        ax.add_patch(Rectangle(
+            (x + inset_x, y + inset_y), w - 2.0 * inset_x, h - 2.0 * inset_y,
+            facecolor="none", edgecolor=ec, linewidth=0.55, zorder=2,
+        ))
+
+    title_lines = title.split("\n")
+    body_lines = body.split("\n") if body else []
+    n_t = len(title_lines)
+    n_b = len(body_lines)
+    gap = 0.07 if body_lines else 0.0
+    total_h = n_t * lh_t + gap + n_b * lh_b
+    top_y = y + h / 2.0 + total_h / 2.0
+
+    for i, line in enumerate(title_lines):
+        cy = top_y - (i + 0.5) * lh_t
+        ax.text(x + w / 2.0, cy, line, ha="center", va="center",
+                fontsize=title_fs, fontweight="bold", color="#111111", zorder=4)
+
+    body_top = top_y - n_t * lh_t - gap
+    for j, line in enumerate(body_lines):
+        cy = body_top - (j + 0.5) * lh_b
+        ax.text(x + w / 2.0, cy, line, ha="center", va="center",
+                fontsize=body_fs, fontweight="normal", color="#111111", zorder=4)
+
+
 # ==============================================================================
 # FIG 1: Overall Architecture, RAM-NVMe Bit-Plane Partitioning & Self-Spec Flow
 # ==============================================================================
 def make_fig1() -> None:
-    fig, ax = plt.subplots(figsize=(9.2, 4.95))
-    ax.set_xlim(0, 12.6)
-    ax.set_ylim(0, 6.2)
+    fig, ax = plt.subplots(figsize=(12.4, 5.90))
+    fig.patch.set_facecolor("#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
+    ax.set_xlim(0.0, 16.15)
+    ax.set_ylim(0.08, 7.14)
     ax.axis("off")
 
-    ax.text(6.3, 5.95, "BitStream-CPU Unified Architecture: RAM-NVMe Bit-Plane Partitioning & Self-Speculative Execution",
-            ha="center", va="center", fontsize=10.8, fontweight="bold", color="#111111")
+    # Column 1: Offline Streaming Split (x: 0.25 .. 3.90, y: 0.28 .. 6.96)
+    _bw_panel(ax, 0.25, 0.28, 3.65, 6.68, "1. Offline Streaming Split")
+    _bw_box(
+        ax, 0.47, 5.44, 3.21, 0.88,
+        "Pretrained GGUF (3B / 7B / 14B)",
+        "Stream 1 tensor per step\nZero full-model RAM load",
+    )
+    _bw_box(
+        ax, 0.47, 3.84, 3.21, 1.26,
+        "BP2+2-K Joint Solver",
+        r"$\min\,(1 - \lambda)\mathcal{L}_{\mathrm{full}} + \lambda\mathcal{L}_{\mathrm{base}}$"
+        "\n"
+        r"$G = 32$, 4-bit sub-scales"
+        "\n"
+        r"Working buffer $< 512$ MiB",
+        double=True,
+        lh_b=0.22,
+    )
+    _bw_box(
+        ax, 0.78, 2.50, 2.90, 0.86,
+        "Stripped base.gguf",
+        "Attn + Emb + LM Head\n(bitstream.ffn_external)",
+    )
+    _bw_box(
+        ax, 0.78, 1.48, 2.90, 0.82,
+        ".bsbase (BSK1, 2.50 bpw)",
+        r"2-bit MSB Planes ($B_0, B_1$)",
+    )
+    _bw_box(
+        ax, 0.78, 0.48, 2.90, 0.80,
+        ".bsres (BSK1, 2.50 bpw)",
+        r"2-bit LSB Planes ($B_2, B_3$)",
+    )
 
-    # Column 1: Offline Streaming Split (x: 0.15 .. 3.05)
-    ax.add_patch(FancyBboxPatch((0.15, 0.25), 2.90, 5.35, boxstyle="round,pad=0.04,rounding_size=0.10",
-                                facecolor=GRAY_BG, edgecolor=SLATE, linewidth=0.95))
-    ax.text(1.60, 5.36, "1. Offline Streaming Split", ha="center", va="center", fontsize=8.8, fontweight="bold", color=NAVY)
-    box(ax, 0.35, 4.28, 2.50, 0.78, "Pretrained GGUF (3B/7B/14B)\nStream 1 tensor per step\n(Zero full-model load)", fc="white", ec=NAVY, fs=7.5)
-    box(ax, 0.35, 3.04, 2.50, 0.96, "BP2+2-K Joint Solver\nmin (1-λ)L_full + λL_base\nG=32, 4-bit sub-scales\nPeak RSS <= 512 MiB", fc="#E8F4F4", ec=TEAL, fs=7.4, bold=True)
-    box(ax, 0.35, 2.02, 2.50, 0.72, "Stripped base.gguf\nAttn + Emb + LM Head\n(bitstream.ffn_external)", fc="white", ec=SLATE, fs=7.3)
-    box(ax, 0.35, 1.20, 2.50, 0.62, ".bsbase (BSK1, 2.50 bpw)\n2-bit MSB Planes (B0, B1)", fc="#E3F2FD", ec=NAVY, fs=7.3)
-    box(ax, 0.35, 0.42, 2.50, 0.62, ".bsres (BSK1, 2.50 bpw)\n2-bit LSB Planes (B2, B3)", fc=AMBER_BG, ec=AMBER, fs=7.3)
-    arrow(ax, 1.60, 4.25, 1.60, 4.03)
-    arrow(ax, 1.60, 3.01, 1.60, 2.77)
+    # Column 1 internal arrows + left distribution trunk aligned flush with x=0.47
+    _ortho_arrow(ax, [(2.075, 5.44), (2.075, 5.10)])
+    ax.plot([2.075, 2.075, 0.47, 0.47], [3.84, 3.58, 3.58, 0.88],
+            color="#000000", linewidth=1.05, solid_capstyle="butt", solid_joinstyle="miter", zorder=3)
+    _ortho_arrow(ax, [(0.47, 2.93), (0.78, 2.93)], head_len=0.125, head_half_w=0.055)
+    _ortho_arrow(ax, [(0.47, 1.89), (0.78, 1.89)], head_len=0.125, head_half_w=0.055)
+    _ortho_arrow(ax, [(0.47, 0.88), (0.78, 0.88)], head_len=0.125, head_half_w=0.055)
 
-    # Column 2: Host RAM + NVMe SSD (x: 3.55 .. 8.05)
-    ax.add_patch(FancyBboxPatch((3.55, 2.75), 4.50, 2.85, boxstyle="round,pad=0.04,rounding_size=0.10",
-                                facecolor=LIGHT_BG, edgecolor=TEAL, linewidth=1.15))
-    ax.text(5.80, 5.36, "2. Host RAM (Deterministic Budget, Zero Swap)", ha="center", va="center", fontsize=8.8, fontweight="bold", color=DARK_TEAL)
-    box(ax, 3.75, 4.30, 1.98, 0.78, "Non-FFN Weights\nEmbeddings, Q/K/V/O,\nLM Head, RMSNorm", fc="white", ec=TEAL, fs=7.3)
-    box(ax, 5.90, 4.30, 1.95, 0.78, "Single Shared KV Cache\nExact Rollback via\nllama_memory_seq_rm", fc="white", ec=TEAL, fs=7.3)
-    box(ax, 3.75, 2.95, 2.58, 1.12, "Pinned 2-Bit Base (.bsbase)\nLayers 0 .. L_pin - 1\nStatic Tiering (0 <= L_pin <= L)\nZERO extra draft-model RAM", fc="#D5ECEB", ec=DARK_TEAL, fs=7.4, bold=True)
-    box(ax, 6.52, 2.95, 1.33, 1.12, "Ping-Pong\nI/O Double\nBuffers\n(2 layers)", fc="white", ec=AMBER, fs=7.3)
+    # Column 2 Top: Host RAM (x: 4.70 .. 9.85, y: 3.54 .. 6.96)
+    _bw_panel(ax, 4.70, 3.54, 5.15, 3.42, "2. Host RAM (Deterministic Budget, Zero Swap)")
+    _bw_box(
+        ax, 4.92, 5.32, 2.26, 1.00,
+        "Non-FFN Weights",
+        "Embeddings, Q/K/V/O,\nLM Head, RMSNorm",
+    )
+    _bw_box(
+        ax, 7.37, 5.32, 2.26, 1.00,
+        "Single Shared KV Cache",
+        "Exact rollback via\nllama_memory_seq_rm",
+    )
+    _bw_box(
+        ax, 4.92, 3.74, 2.86, 1.36,
+        "Pinned 2-Bit Base (.bsbase)",
+        r"Layers $0 \ldots L_{\mathrm{pin}} - 1$"
+        "\n"
+        r"Static Tiering ($0 \leq L_{\mathrm{pin}} \leq L$)"
+        "\nZero extra draft-model RAM",
+        double=True,
+        lh_b=0.22,
+    )
+    _bw_box(
+        ax, 7.97, 3.74, 1.66, 1.36,
+        "Ping-Pong\nI/O Buffers",
+        "Double-buffered\n(2 layers)",
+    )
 
-    ax.add_patch(FancyBboxPatch((3.55, 0.25), 4.50, 2.15, boxstyle="round,pad=0.04,rounding_size=0.10",
-                                facecolor=AMBER_BG, edgecolor=AMBER, linewidth=1.15))
-    ax.text(5.80, 2.16, "3. NVMe SSD Storage (F_NOCACHE Direct I/O)", ha="center", va="center", fontsize=8.6, fontweight="bold", color="#8C5300")
-    box(ax, 3.75, 1.22, 4.10, 0.70, "Contiguous 64 KiB-Aligned Residual Planes (.bsres)\nStreamed ONCE per verify cycle across (d + 1) tokens", fc="white", ec=AMBER, fs=7.4, bold=True)
-    box(ax, 3.75, 0.42, 4.10, 0.62, "Overflow Base Layers L_pin .. L - 1 (when L_pin < L)\nBypasses OS page cache -> zero page-cache thrashing", fc="white", ec=SLATE, fs=7.3)
+    # Column 2 Bottom: NVMe SSD Storage (x: 4.70 .. 9.85, y: 0.28 .. 2.94)
+    _bw_panel(ax, 4.70, 0.28, 5.15, 2.66, "3. NVMe SSD Storage (F_NOCACHE Direct I/O)")
+    _bw_box(
+        ax, 4.92, 1.50, 4.71, 0.82,
+        "Contiguous 64 KiB-Aligned Residual Planes (.bsres)",
+        r"Streamed once per verify cycle across $(d^{\!*} + 1)$ tokens",
+        double=True,
+    )
+    _bw_box(
+        ax, 4.92, 0.48, 4.71, 0.82,
+        r"Overflow Base Layers $L_{\mathrm{pin}} \ldots L - 1$ (when $L_{\mathrm{pin}} < L$)",
+        r"Bypasses OS page cache $\rightarrow$ zero page-cache thrashing",
+        dashed=True,
+    )
 
-    # Dashed transfer arrows Col1 -> Col2
-    arrow(ax, 2.88, 2.38, 3.72, 4.68, color=SLATE, ls="--", lw=1.0)
-    arrow(ax, 2.88, 1.50, 3.72, 3.48, color=NAVY, ls="--", lw=1.0)
-    arrow(ax, 2.88, 0.72, 3.72, 1.55, color=AMBER, ls="--", lw=1.0)
-    # Async DMA arrow NVMe -> Ping-Pong
-    arrow(ax, 7.18, 1.95, 7.18, 2.92, color=AMBER, lw=1.6)
-    ax.text(7.28, 2.57, "Async DMA", fontsize=7.0, color="#8C5300", fontweight="bold", va="center")
+    # Gutter 1: Crossing-free orthogonal dashed transfer arrows (Col 1 -> Col 2)
+    _ortho_arrow(ax, [(3.68, 2.93), (4.10, 2.93), (4.10, 5.82), (4.92, 5.82)], lw=0.95, ls="--")
+    _ortho_arrow(ax, [(3.68, 1.89), (4.30, 1.89), (4.30, 4.42), (4.92, 4.42)], lw=0.95, ls="--")
+    _ortho_arrow(ax, [(3.68, 0.88), (4.50, 0.88), (4.50, 1.91), (4.92, 1.91)], lw=0.95, ls="--")
 
-    # Column 3: Self-Speculative Execution Loop (x: 8.45 .. 12.15)
-    ax.add_patch(FancyBboxPatch((8.45, 0.25), 3.70, 5.35, boxstyle="round,pad=0.04,rounding_size=0.10",
-                                facecolor="white", edgecolor=NAVY, linewidth=1.05))
-    ax.text(10.30, 5.36, "4. Single-Context Self-Spec Loop", ha="center", va="center", fontsize=8.8, fontweight="bold", color=NAVY)
-    box(ax, 8.65, 4.24, 3.30, 0.84, "Phase A: RAM-Only 2-Bit Draft (d* steps)\nBS_MODE_DRAFT -> NEON LUT on .bsbase\nGenerates d* candidate tokens (0 SSD I/O)", fc="#E3F2FD", ec=NAVY, fs=7.2)
-    box(ax, 8.65, 3.16, 3.30, 0.84, "Phase B: Batched 4-Bit Verify (N = d* + 1)\nRollback draft KV -> BS_MODE_VERIFY\nShared-LUT + Async .bsres Overlap", fc="#D5ECEB", ec=TEAL, fs=7.2, bold=True)
-    box(ax, 8.65, 2.08, 3.30, 0.84, "Phase C: Rejection Sampling & KV Trim\nGreedy argmax or min(1, p/q) + norm(p-q)+\nTrim rejected tail -> Commit n_acc + 1 tok", fc="white", ec=DARK_TEAL, fs=7.2)
-    box(ax, 8.65, 0.45, 3.30, 1.38, "Phase D: Online Controller O(d_max)\nRight-censored MLE α̂, EMA T_draft, T_SSD\nd* = argmax E[N_tok(d, α̂)] / T_cycle(d)\nAdapts d* to domain α & I/O-compute knee", fc=AMBER_BG, ec=AMBER, fs=7.2)
+    # Clean vertical Async DMA arrow in dedicated gap (NVMe -> Ping-Pong)
+    _ortho_arrow(ax, [(8.80, 2.94), (8.80, 3.74)], lw=1.35)
+    ax.text(8.64, 3.24, "Async DMA", ha="right", va="center",
+            fontsize=7.6, fontweight="bold", color="#000000", zorder=5)
 
-    arrow(ax, 10.30, 4.21, 10.30, 4.03, color=NAVY)
-    arrow(ax, 10.30, 3.13, 10.30, 2.95, color=TEAL)
-    arrow(ax, 10.30, 2.05, 10.30, 1.86, color=DARK_TEAL)
-    arrow(ax, 8.08, 3.55, 8.62, 3.55, color=TEAL, lw=1.5)
+    # Column 3: Self-Speculative Execution Loop (x: 10.85 .. 15.30, y: 0.28 .. 6.96)
+    _bw_panel(ax, 10.85, 0.28, 4.45, 6.68, "4. Single-Context Self-Spec Loop")
+    _bw_box(
+        ax, 11.07, 5.32, 4.01, 1.00,
+        r"Phase A: RAM-Only 2-Bit Draft ($d^{\!*}$ steps)",
+        r"BS_MODE_DRAFT $\rightarrow$ NEON LUT on .bsbase"
+        "\n"
+        r"Generates $d^{\!*}$ candidate tokens (0 SSD I/O)",
+    )
+    _bw_box(
+        ax, 11.07, 3.88, 4.01, 1.08,
+        r"Phase B: Batched 4-Bit Verify ($N = d^{\!*} + 1$)",
+        r"Rollback draft KV $\rightarrow$ BS_MODE_VERIFY"
+        "\nShared-LUT + async .bsres I/O overlap",
+        double=True,
+    )
+    _bw_box(
+        ax, 11.07, 2.44, 4.01, 1.04,
+        "Phase C: Rejection Sampling & KV Trim",
+        r"Greedy argmax or $\min(1, p/q) + \mathrm{norm}(p - q)_+$"
+        "\n"
+        r"Trim rejected tail $\rightarrow$ commit $n_{\mathrm{acc}} + 1$ tok",
+    )
+    _bw_box(
+        ax, 11.07, 0.48, 4.01, 1.52,
+        r"Phase D: Online Controller $\mathcal{O}(d_{\max})$",
+        r"Right-censored MLE $\hat{\alpha}$, EMA $T_{\mathrm{draft}}, T_{\mathrm{SSD}}$"
+        "\n"
+        r"$d^{\!*} = \mathrm{argmax}_{d}\;\mathbb{E}[N_{\mathrm{tok}}(d, \hat{\alpha})] \,/\, T_{\mathrm{cycle}}(d)$"
+        "\n"
+        r"Adapts $d^{\!*}$ to domain $\alpha$ & I/O-compute knee",
+        lh_b=0.255,
+    )
 
-    # Feedback arrow OUTSIDE box cleanly on far right
-    ax.annotate("", xy=(12.16, 4.66), xytext=(12.16, 1.14),
-                arrowprops=dict(arrowstyle="-|>,head_width=0.22,head_length=0.32",
-                                connectionstyle="arc3,rad=0.14", color=CORAL, lw=1.3))
-    ax.text(12.48, 2.90, "Next\nd*", fontsize=7.6, color=CORAL, fontweight="bold", ha="center", va="center")
+    # Gutter 2 (x: 9.85 .. 10.85, width 1.00): Parallel horizontal arrows (Host RAM -> Phase A & Phase B)
+    _ortho_arrow(ax, [(9.85, 5.82), (11.07, 5.82)], lw=1.15)
+    ax.text(10.35, 5.96, "RAM", ha="center", va="bottom",
+            fontsize=7.3, fontweight="bold", color="#000000", zorder=5)
+    _ortho_arrow(ax, [(9.85, 4.42), (11.07, 4.42)], lw=1.15)
+    ax.text(10.35, 4.56, "Base + Res", ha="center", va="bottom",
+            fontsize=7.3, fontweight="bold", color="#000000", zorder=5)
 
-    fig.savefig(os.path.join(OUT_DIR, "fig1_architecture.png"))
+    # Vertical phase transitions inside Column 3
+    _ortho_arrow(ax, [(13.075, 5.32), (13.075, 4.96)], lw=1.10)
+    _ortho_arrow(ax, [(13.075, 3.88), (13.075, 3.48)], lw=1.10)
+    _ortho_arrow(ax, [(13.075, 2.44), (13.075, 2.00)], lw=1.10)
+
+    # Orthogonal feedback loop cleanly outside Column 3 on far right
+    _ortho_arrow(ax, [(15.08, 1.24), (15.68, 1.24), (15.68, 5.82), (15.08, 5.82)], lw=1.15)
+    ax.text(
+        15.68, 3.53, "Next\n" + r"$d^{\!*}$",
+        ha="center", va="center", fontsize=7.8, fontweight="bold", color="#000000",
+        bbox=dict(boxstyle="square,pad=0.22", facecolor="#FFFFFF", edgecolor="none"),
+        zorder=5,
+    )
+
+    fig.savefig(os.path.join(OUT_DIR, "fig1_architecture.png"), facecolor="#FFFFFF")
     plt.close(fig)
 
 # ==============================================================================
 # FIG 2: Shared-LUT Pipeline & Intra-Layer Compute-I/O Overlap Timeline
 # ==============================================================================
 def make_fig2() -> None:
-    fig = plt.figure(figsize=(8.6, 5.1))
-    gs = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.2], hspace=0.34)
+    fig = plt.figure(figsize=(10.2, 5.65))
+    fig.patch.set_facecolor("#FFFFFF")
+    gs = fig.add_gridspec(2, 1, height_ratios=[1.02, 1.28], hspace=0.34)
 
     # Panel (a): Shared-LUT Execution Pipeline
     ax0 = fig.add_subplot(gs[0])
-    ax0.set_xlim(0, 12.2)
-    ax0.set_ylim(0, 2.65)
+    ax0.set_facecolor("#FFFFFF")
+    ax0.set_xlim(0.0, 14.10)
+    ax0.set_ylim(0.05, 2.85)
     ax0.axis("off")
-    ax0.set_title("(a) Shared-LUT ARM NEON Execution Pipeline (Zero Redundant Activation LUT Rebuild)", loc="left", pad=4)
+    ax0.set_title(
+        "(a) Shared-LUT ARM NEON Execution Pipeline (Zero Redundant Activation LUT Rebuild)",
+        loc="left", pad=6, fontsize=10.0, fontweight="bold", color="#111111",
+    )
 
-    box(ax0, 0.15, 0.72, 2.05, 1.15, "Verify Activations\nMatrix A: (d+1) x K\n(d+1 batch rows)", fc=GRAY_BG, ec=SLATE, fs=7.7)
-    box(ax0, 2.65, 0.72, 2.35, 1.15, "Build Shared INT8 LUT\nL(A): g=4 -> 16 sums\nper sub-group (ONCE)\n16-byte NEON regs", fc="#D5ECEB", ec=TEAL, fs=7.6, bold=True)
-    box(ax0, 5.50, 1.44, 3.25, 0.92, "RAM Base Path (.bsbase: B0, B1)\nvqtbl1q_s8(L(A), idx) + 4-bit sub-scale\nComputes Y_base while SSD prefetches", fc="#E3F2FD", ec=NAVY, fs=7.4)
-    box(ax0, 5.50, 0.18, 3.25, 0.92, "NVMe Residual Path (.bsres: B2, B3)\nReuses SAME L(A) via vqtbl1q_s8\nAccumulates ΔY_res in-place (acc=true)", fc=AMBER_BG, ec=AMBER, fs=7.4)
-    box(ax0, 9.25, 0.72, 2.80, 1.15, "Exact 4-Bit FFN Output\nY_full = Y_base + ΔY_res\nmax|N=1 - N=32| = 0.00e+00\nSwiGLU -> Down Proj", fc="#E8F4F4", ec=DARK_TEAL, fs=7.5, bold=True)
+    _styled_box(
+        ax0, 0.10, 0.80, 2.45, 1.30,
+        "Verify Activations",
+        r"Matrix $A$: $(d + 1) \times K$" + "\n" + r"$(d + 1)$ batch rows",
+        fc=GRAY_BG, ec=SLATE,
+    )
+    _styled_box(
+        ax0, 3.05, 0.80, 2.85, 1.30,
+        "Build Shared INT8 LUT",
+        r"$L(A)$: $g = 4 \rightarrow 16$ sums" + "\nper sub-group (built once)\n16-byte ARM NEON regs",
+        fc="#DDF0EF", ec=TEAL, double=True,
+    )
+    _styled_box(
+        ax0, 6.72, 1.62, 3.65, 1.06,
+        r"RAM Base Path (.bsbase: $B_0, B_1$)",
+        r"$\mathrm{vqtbl1q\_s8}(L(A), \mathrm{idx})$ + 4-bit sub-scale"
+        "\n"
+        r"Computes $Y_{\mathrm{base}}$ while SSD prefetches",
+        fc="#EBF4FC", ec=NAVY,
+    )
+    _styled_box(
+        ax0, 6.72, 0.22, 3.65, 1.06,
+        r"NVMe Residual Path (.bsres: $B_2, B_3$)",
+        r"Reuses same $L(A)$ via $\mathrm{vqtbl1q\_s8}$"
+        "\n"
+        r"Accumulates $\Delta Y_{\mathrm{res}}$ in-place ($\mathrm{acc}=\mathrm{true}$)",
+        fc=AMBER_BG, ec=AMBER,
+    )
+    _styled_box(
+        ax0, 11.15, 0.80, 2.85, 1.30,
+        "Exact 4-Bit FFN Output",
+        r"$Y_{\mathrm{full}} = Y_{\mathrm{base}} + \Delta Y_{\mathrm{res}}$"
+        "\n"
+        r"$\max|N\!=\!1 - N\!=\!32| = 0.00$"
+        "\n"
+        r"$\mathrm{SwiGLU} \rightarrow \mathrm{Down\ Proj}$",
+        fc="#E8F4F4", ec=DARK_TEAL, double=True,
+    )
 
-    arrow(ax0, 2.23, 1.30, 2.62, 1.30)
-    arrow(ax0, 5.03, 1.46, 5.47, 1.88, color=NAVY)
-    arrow(ax0, 5.03, 1.12, 5.47, 0.66, color=AMBER)
-    arrow(ax0, 8.78, 1.88, 9.22, 1.48, color=NAVY)
-    arrow(ax0, 8.78, 0.66, 9.22, 1.10, color=AMBER)
+    # Crisp orthogonal arrows in Panel (a)
+    _ortho_arrow(ax0, [(2.55, 1.45), (3.05, 1.45)], lw=1.25, head_len=0.14, head_half_w=0.054, color=SLATE)
+    # Orthogonal T-fork from Build Shared LUT -> RAM Base & NVMe Residual
+    ax0.plot([5.90, 6.32], [1.45, 1.45], color=TEAL, linewidth=1.25,
+             solid_capstyle="butt", zorder=3)
+    _ortho_arrow(ax0, [(6.32, 1.45), (6.32, 2.15), (6.72, 2.15)],
+                 lw=1.25, head_len=0.14, head_half_w=0.054, color=NAVY)
+    _ortho_arrow(ax0, [(6.32, 1.45), (6.32, 0.75), (6.72, 0.75)],
+                 lw=1.25, head_len=0.14, head_half_w=0.054, color=AMBER)
+    # Orthogonal T-merge from RAM Base & NVMe Residual -> Exact 4-Bit FFN Output
+    ax0.plot([10.37, 10.75, 10.75], [2.15, 2.15, 1.45], color=NAVY, linewidth=1.25,
+             solid_capstyle="butt", solid_joinstyle="miter", zorder=3)
+    ax0.plot([10.37, 10.75, 10.75], [0.75, 0.75, 1.45], color=AMBER, linewidth=1.25,
+             solid_capstyle="butt", solid_joinstyle="miter", zorder=3)
+    _ortho_arrow(ax0, [(10.75, 1.45), (11.15, 1.45)],
+                 lw=1.30, head_len=0.14, head_half_w=0.054, color=DARK_TEAL)
 
     # Panel (b): Intra-Layer Compute-I/O Overlap Timeline
     ax1 = fig.add_subplot(gs[1])
-    ax1.set_xlim(0, 10.6)
-    ax1.set_ylim(0, 3.55)
-    ax1.set_yticks([0.65, 1.65, 2.85])
-    ax1.set_yticklabels(["BitStream\nI/O Thread", "BitStream\nCPU (4P)", "Sequential\nNo-Overlap"], fontsize=8.2)
-    ax1.set_xlabel("Normalized Intra-Layer Verification Timeline (Batch N = d + 1 Tokens)")
-    ax1.set_title("(b) Intra-Layer Compute-I/O Overlap Timeline (Measured 7B Speedup: +65.5% vs. LOO No-Overlap)", loc="left", pad=4)
-    ax1.grid(axis="x", alpha=0.6)
+    ax1.set_facecolor("#FFFFFF")
+    ax1.set_xlim(0.0, 10.55)
+    ax1.set_ylim(0.15, 3.62)
+    ax1.set_yticks([0.65, 1.72, 3.00])
+    ax1.set_yticklabels(["BitStream\nI/O Thread", "BitStream\nCPU (4P)", "Sequential\nNo-Overlap"], fontsize=8.6)
+    ax1.set_xlabel(r"Illustrative Normalized Intra-Layer Timeline (Batch $N = d + 1$ Tokens)", fontsize=9.2)
+    ax1.set_title(
+        "(b) Intra-Layer Compute-I/O Overlap Timeline (Measured 7B Speedup: +66.1% vs. LOO No-Overlap)",
+        loc="left", pad=6, fontsize=10.0, fontweight="bold", color="#111111",
+    )
+    ax1.grid(axis="x", alpha=0.55, zorder=0)
+    ax1.set_axisbelow(True)
     ax1.spines["top"].set_visible(False)
     ax1.spines["right"].set_visible(False)
 
+    bar_h = 0.56
     seq_blocks = [
-        (0.0, 2.1, "Read .bsres(l)\n(blocking)", AMBER, "white"),
-        (2.1, 0.45, "LUT", SLATE, "white"),
-        (2.55, 1.25, "Base(l)", NAVY, "white"),
-        (3.80, 1.25, "Res(l)", TEAL, "white"),
-        (5.05, 2.1, "Read .bsres(l+1)\n(blocking)", AMBER, "white"),
-        (7.15, 0.45, "LUT", SLATE, "white"),
-        (7.60, 1.25, "Base(l+1)", NAVY, "white"),
-        (8.85, 1.25, "Res(l+1)", TEAL, "white"),
+        (0.00, 2.10, r"Read .bsres($\ell$)" + "\n(blocking)", AMBER, "white", 7.3),
+        (2.10, 0.45, "LUT", SLATE, "white", 7.0),
+        (2.55, 1.25, r"Base($\ell$)", NAVY, "white", 7.5),
+        (3.80, 1.25, r"Res($\ell$)", TEAL, "white", 7.5),
+        (5.05, 2.10, r"Read .bsres($\ell\!+\!1$)" + "\n(blocking)", AMBER, "white", 7.3),
+        (7.15, 0.45, "LUT", SLATE, "white", 7.0),
+        (7.60, 1.25, r"Base($\ell\!+\!1$)", NAVY, "white", 7.5),
+        (8.85, 1.25, r"Res($\ell\!+\!1$)", TEAL, "white", 7.5),
     ]
-    for s, w, lbl, col, tc in seq_blocks:
-        ax1.barh(2.85, w, left=s, height=0.56, color=col, edgecolor="#222222", lw=0.6)
-        ax1.text(s + w/2, 2.85, lbl, ha="center", va="center", fontsize=7.0, color=tc, fontweight="bold")
+    for s, w, lbl, col, tc, fs in seq_blocks:
+        ax1.barh(3.00, w, left=s, height=bar_h, color=col, edgecolor="#222222", lw=0.7, zorder=3)
+        ax1.text(s + w / 2.0, 3.00, lbl, ha="center", va="center", fontsize=fs,
+                 color=tc, fontweight="bold", zorder=4)
 
     cpu_blocks = [
-        (0.0, 0.45, "LUT", SLATE, "white"),
-        (0.45, 1.25, "Base(l)", NAVY, "white"),
-        (1.70, 0.40, "wait", "#E0E0E0", "#333333"),
-        (2.10, 1.25, "Res(l)", TEAL, "white"),
-        (3.35, 0.45, "LUT", SLATE, "white"),
-        (3.80, 1.25, "Base(l+1)", NAVY, "white"),
-        (5.05, 1.25, "Res(l+1)", TEAL, "white"),
+        (0.00, 0.45, "LUT", SLATE, "white", 7.0),
+        (0.45, 1.25, r"Base($\ell$)", NAVY, "white", 7.5),
+        (1.70, 0.40, "wait", "#E5E7EB", "#222222", 6.8),
+        (2.10, 1.25, r"Res($\ell$)", TEAL, "white", 7.5),
+        (3.35, 0.45, "LUT", SLATE, "white", 7.0),
+        (3.80, 1.25, r"Base($\ell\!+\!1$)", NAVY, "white", 7.5),
+        (5.05, 1.25, r"Res($\ell\!+\!1$)", TEAL, "white", 7.5),
     ]
-    for s, w, lbl, col, tc in cpu_blocks:
-        ax1.barh(1.65, w, left=s, height=0.56, color=col, edgecolor="#222222", lw=0.6)
-        ax1.text(s + w/2, 1.65, lbl, ha="center", va="center", fontsize=7.0, color=tc, fontweight="bold")
+    for s, w, lbl, col, tc, fs in cpu_blocks:
+        ax1.barh(1.72, w, left=s, height=bar_h, color=col, edgecolor="#222222", lw=0.7, zorder=3)
+        ax1.text(s + w / 2.0, 1.72, lbl, ha="center", va="center", fontsize=fs,
+                 color=tc, fontweight="bold", zorder=4)
 
     io_blocks = [
-        (0.0, 2.1, "pread .bsres(l)\n-> Buf A", AMBER, "white"),
-        (2.1, 2.1, "pread .bsres(l+1)\n-> Buf B", "#D98A1A", "white"),
-        (4.2, 2.1, "pread .bsres(l+2)\n-> Buf A", AMBER, "white"),
+        (0.00, 2.10, r"pread .bsres($\ell$)" + "\n" + r"$\rightarrow$ Buf A", AMBER, "white", 7.3),
+        (2.10, 2.10, r"pread .bsres($\ell\!+\!1$)" + "\n" + r"$\rightarrow$ Buf B", "#B86E00", "white", 7.3),
+        (4.20, 2.10, r"pread .bsres($\ell\!+\!2$)" + "\n" + r"$\rightarrow$ Buf A", AMBER, "white", 7.3),
     ]
-    for s, w, lbl, col, tc in io_blocks:
-        ax1.barh(0.65, w, left=s, height=0.56, color=col, edgecolor="#222222", lw=0.6)
-        ax1.text(s + w/2, 0.65, lbl, ha="center", va="center", fontsize=7.0, color=tc, fontweight="bold")
+    for s, w, lbl, col, tc, fs in io_blocks:
+        ax1.barh(0.65, w, left=s, height=bar_h, color=col, edgecolor="#222222", lw=0.7, zorder=3)
+        ax1.text(s + w / 2.0, 0.65, lbl, ha="center", va="center", fontsize=fs,
+                 color=tc, fontweight="bold", zorder=4)
 
-    # Clean whitespace between y=1.93 and y=2.57 for latency callout!
-    ax1.annotate("", xy=(6.35, 2.15), xytext=(10.10, 2.15),
-                 arrowprops=dict(arrowstyle="<->", color=CORAL, lw=1.4))
-    ax1.text(8.22, 2.23, "Latency hidden by overlap (-38% wall time)", ha="center", va="bottom",
-             fontsize=7.7, color=CORAL, fontweight="bold")
+    # Clean orthogonal handoff arrows from I/O completion -> CPU Res consumption
+    _ortho_arrow(ax1, [(2.10, 0.93), (2.10, 1.44)],
+                 lw=1.05, ls="--", head_len=0.11, head_half_w=0.055, color=SLATE, zorder=5)
+    _ortho_arrow(ax1, [(4.20, 0.93), (4.20, 1.18), (5.05, 1.18), (5.05, 1.44)],
+                 lw=1.05, ls="--", head_len=0.11, head_half_w=0.055, color=SLATE, zorder=5)
+    ax1.text(5.16, 1.18, "Buf B ready early (0 wait)", ha="left", va="center",
+             fontsize=7.0, fontstyle="italic", color=SLATE, zorder=5)
 
-    fig.savefig(os.path.join(OUT_DIR, "fig2_overlap_pipeline.png"))
+    # Anchored dimension callout between BitStream completion (6.30) and Sequential completion (10.10)
+    ax1.plot([6.30, 6.30], [2.00, 2.48], color=CORAL, linestyle=":", linewidth=1.0, zorder=2)
+    ax1.plot([10.10, 10.10], [2.26, 2.72], color=CORAL, linestyle=":", linewidth=1.0, zorder=2)
+    ax1.annotate(
+        "", xy=(6.30, 2.34), xytext=(10.10, 2.34),
+        arrowprops=dict(arrowstyle="<|-|>,head_width=0.22,head_length=0.34",
+                        color=CORAL, lw=1.35, shrinkA=0, shrinkB=0),
+        zorder=5,
+    )
+    ax1.text(8.20, 2.43, "Illustrative latency hidden by overlap (-37.6%)", ha="center", va="bottom",
+             fontsize=8.0, color=CORAL, fontweight="bold", zorder=5)
+
+    fig.savefig(os.path.join(OUT_DIR, "fig2_overlap_pipeline.png"), facecolor="#FFFFFF")
     plt.close(fig)
 
 # ==============================================================================
@@ -303,18 +624,19 @@ def make_fig3() -> None:
     plt.close(fig)
 
 # ==============================================================================
-# FIG 4: Throughput & Decomposed Physical RAM Comparison (3B, 7B, Real 14B)
+# FIG 4: Throughput & Physical RAM Comparison (3B, 7B, Real 14B)
 # ==============================================================================
 def make_fig4() -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(8.8, 3.45), gridspec_kw={"wspace": 0.28})
+    fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.65), gridspec_kw={"wspace": 0.28})
 
+    # Panel (a): Strictly uniform Table 5 Prose multi-repeat means (no cross-table mixing)
     ax = axes[0]
     regimes = ["3B\n(In-RAM)", "7B Clean\n(+2.6G Swap)", "7B Tight\n(8 GB RAM)", "14B Real\n(8.4G > 8G)"]
     x = np.arange(len(regimes))
     w = 0.25
-    orig_mmap = [25.42, 9.53, 0.77, 0.04]
+    orig_mmap = [25.42, 9.53, 0.77, 0.0392]
     bs_d0     = [3.55,  1.58, 1.58, 0.59]
-    bs_spec   = [6.49,  2.47, 2.47, 0.91]
+    bs_spec   = [5.13,  2.45, 2.45, 0.91]
 
     b1 = ax.bar(x - w, orig_mmap, w, label="Orig Q4_K_M mmap", color=SLATE, edgecolor="#222", lw=0.5)
     b2 = ax.bar(x,     bs_d0,     w, label="BitStream Verify (d=0)", color=AMBER, edgecolor="#222", lw=0.5)
@@ -325,47 +647,72 @@ def make_fig4() -> None:
     ax.set_xticks(x)
     ax.set_xticklabels(regimes, fontsize=7.8)
     ax.set_ylabel("Decode Throughput (tok/s, log)")
-    ax.set_title("(a) Real Pretrained Throughput by RAM Regime")
+    ax.set_title("(a) Prose Multi-Repeat Throughput by RAM Regime")
     ax.grid(axis="y", which="both", alpha=0.5)
-    ax.legend(fontsize=7.2, loc="lower left", framealpha=0.95)
+    ax.legend(fontsize=7.1, loc="lower left", framealpha=0.95)
 
     for bars in (b1, b2, b3):
         for bar in bars:
             v = bar.get_height()
-            ax.text(bar.get_x() + bar.get_width()/2, v * 1.14, f"{v:.2f}",
-                    ha="center", va="bottom", fontsize=6.8, fontweight="bold")
-    ax.annotate("3.2× mean\n(4.5× Code)", xy=(2 + w, 3.4), xytext=(2.15, 22.0),
+            lbl = f"{v:.3f}" if v < 0.1 else f"{v:.2f}"
+            ax.text(bar.get_x() + bar.get_width()/2, v * 1.15, lbl,
+                    ha="center", va="bottom", fontsize=6.6, fontweight="bold")
+    ax.annotate("3.2× mean\n(4.5× Code, d=3)", xy=(2 + w, 3.3), xytext=(2.05, 23.0),
                 arrowprops=dict(arrowstyle="->", color=DARK_TEAL, lw=1.1),
-                fontsize=7.3, fontweight="bold", color=DARK_TEAL, ha="center")
-    ax.annotate("22.7× mean\n(25.3× peak)", xy=(3 + w, 1.35), xytext=(3.0, 12.0),
+                fontsize=7.1, fontweight="bold", color=DARK_TEAL, ha="center")
+    ax.annotate("23.2× mean\n(25.8× peak)", xy=(3 + w, 1.32), xytext=(3.0, 12.5),
                 arrowprops=dict(arrowstyle="->", color=CORAL, lw=1.2),
-                fontsize=7.4, fontweight="bold", color=CORAL, ha="center")
+                fontsize=7.3, fontweight="bold", color=CORAL, ha="center")
 
+    # Panel (b): Exact logged XNU PhysFootprint (decode/sweep) vs Eq.(13) Allocated Tensor Budget
     ax = axes[1]
     labels = ["3B\nOrig", "3B\nL=36", "3B\nL=0", "7B\nOrig", "7B\nL=28", "7B\nL=0", "14B\nOrig", "14B\nL=32", "14B\nL=0"]
-    exact_gib = [1980.6/1024, 1258.4/1024, 589.8/1024, 4325.2/1024, 2770.4/1024, 1214.3/1024, 8310.8/1024, 4705.8/1024, 2678.2/1024]
-    p_non = [1980.6/1024, 595.8/1024, 549.4/1024, 4325.2/1024, 1167.3/1024, 1092.8/1024, 8310.8/1024, 2680.8/1024, 2425.0/1024]
-    p_pin = [0.0, 622.2/1024, 0.0, 0.0, 1481.6/1024, 0.0, 0.0, 1771.8/1024, 0.0]
-    p_buf = [0.0, 40.4/1024, 40.4/1024, 0.0, 121.5/1024, 121.5/1024, 0.0, 253.2/1024, 253.2/1024]
+    # Exact active-decode CSV PhysFootprint (Table 5) & L_pin=0 sweep PhysFootprint (Table 11)
+    phys_gib = [
+        1911.1/1024, 1304.2/1024, 589.8/1024,
+        4260.6/1024, 2877.7/1024, 1214.3/1024,
+        8310.8/1024, 4780.4/1024, 2678.2/1024,
+    ]
+    # Exact logged Non-FFN + Pinned Base + I/O Double-Buf (BitStream configs only)
+    alloc_idx = [1, 2, 4, 5, 7, 8]
+    alloc_gib = [
+        (595.8 + 725.6 + 40.4) / 1024,
+        (595.8 + 0.0 + 40.4) / 1024,
+        (1167.3 + 1699.7 + 121.5) / 1024,
+        (1167.3 + 0.0 + 121.5) / 1024,
+        (2680.9 + 2025.0 + 253.2) / 1024,
+        (2680.9 + 0.0 + 253.2) / 1024,
+    ]
 
     x2 = np.arange(len(labels))
-    cols_base = [SLATE, NAVY, NAVY, SLATE, NAVY, NAVY, CORAL, NAVY, NAVY]
-    ax.bar(x2, p_non, 0.62, color=cols_base, edgecolor="#222", lw=0.4, label="Orig / Non-FFN+KV")
-    ax.bar(x2, p_pin, 0.62, bottom=p_non, color=TEAL, edgecolor="#222", lw=0.4, label="Pinned .bsbase")
-    ax.bar(x2, p_buf, 0.62, bottom=np.array(p_non)+np.array(p_pin), color=AMBER, edgecolor="#222", lw=0.4, label="I/O Double-Buf")
-    ax.axhline(8.0, color=CORAL, ls="--", lw=1.1, label="8.0 GiB Physical RAM")
+    bar_cols = [SLATE, TEAL, NAVY, SLATE, TEAL, NAVY, CORAL, TEAL, NAVY]
+    ax.bar(x2, phys_gib, 0.62, color=bar_cols, edgecolor="#222", lw=0.5, zorder=2)
+    ax.scatter(alloc_idx, alloc_gib, marker="D", s=26, color="#FFFFFF", edgecolor="#111111",
+               linewidth=1.0, zorder=5)
+    ax.axhline(8.0, color=CORAL, ls="--", lw=1.1, zorder=1)
 
-    for i, val in enumerate(exact_gib):
-        ax.text(i, val + 0.16, f"{val:.2f}", ha="center", va="bottom", fontsize=6.8, fontweight="bold")
+    for i, val in enumerate(phys_gib):
+        offset = 0.22 if i in alloc_idx and alloc_gib[alloc_idx.index(i)] > val else 0.14
+        top_y = max(val, alloc_gib[alloc_idx.index(i)]) if i in alloc_idx else val
+        ax.text(i, top_y + offset, f"{val:.2f}", ha="center", va="bottom", fontsize=6.7, fontweight="bold")
     ax.set_xticks(x2)
     ax.set_xticklabels(labels, fontsize=7.0)
-    ax.set_ylim(0, 9.4)
+    ax.set_ylim(0, 9.8)
     ax.set_ylabel("XNU Physical Footprint (GiB)")
-    ax.set_title("(b) Decomposed Physical RAM Footprint")
-    ax.grid(axis="y", alpha=0.5)
-    ax.legend(fontsize=7.0, loc="upper left")
+    ax.set_title("(b) Decode XNU Physical RAM vs. Allocated Tensors")
+    ax.grid(axis="y", alpha=0.5, zorder=0)
+    legend_handles = [
+        Patch(facecolor=SLATE, edgecolor="#222", lw=0.5, label="Orig mmap (in-RAM)"),
+        Patch(facecolor=CORAL, edgecolor="#222", lw=0.5, label="Orig 14B (>8 GiB)"),
+        Patch(facecolor=TEAL, edgecolor="#222", lw=0.5, label="BitStream (Pinned)"),
+        Patch(facecolor=NAVY, edgecolor="#222", lw=0.5, label="BitStream (L_pin=0)"),
+        Line2D([0], [0], marker="D", color="none", markerfacecolor="#FFFFFF",
+               markeredgecolor="#111111", markersize=5.0, label="Eq.(13) Tensor Alloc"),
+        Line2D([0], [0], color=CORAL, ls="--", lw=1.1, label="8.0 GiB Physical RAM"),
+    ]
+    ax.legend(handles=legend_handles, fontsize=6.3, loc="upper left", ncol=1, framealpha=0.95)
 
-    fig.savefig(os.path.join(OUT_DIR, "fig4_throughput_memory.png"))
+    fig.savefig(os.path.join(OUT_DIR, "fig4_throughput_memory.png"), facecolor="#FFFFFF")
     plt.close(fig)
 
 # ==============================================================================
@@ -519,8 +866,8 @@ def make_fig7() -> None:
     ax.plot(m7,  s7,  "s-", color=TEAL,      ms=5.0, lw=1.6, label="7B BitStream (128/128 exact)")
     ax.plot(m14, s14, "^-", color=NAVY,      ms=5.5, lw=1.6, label="14B BitStream (32/32 exact)")
 
-    ax.scatter([4325.2/1024], [0.77], marker="X", s=65, color=AMBER, zorder=6, label="7B Orig mmap (tight RAM)")
-    ax.scatter([8310.8/1024], [0.04], marker="X", s=75, color=CORAL, zorder=6, label="14B Orig mmap (8.1 GiB)")
+    ax.scatter([4260.6/1024], [0.77], marker="X", s=65, color=AMBER, zorder=6, label="7B Orig mmap (tight, 4.16 GiB)")
+    ax.scatter([8310.8/1024], [0.0392], marker="X", s=75, color=CORAL, zorder=6, label="14B Orig mmap (8.12 GiB)")
 
     for mx, sx, lbl in zip(m3, s3, l3, strict=True):
         ax.annotate(lbl, (mx, sx), xytext=(5, 2), textcoords="offset points", fontsize=6.6, color="#2E6B27", fontweight="bold")
@@ -541,24 +888,31 @@ def make_fig7() -> None:
     ax.legend(fontsize=6.8, loc="upper right", framealpha=0.95)
 
     ax = axes[1]
-    cats = ["3B\nd=0", "3B\nd=4", "3B\nMath*", "7B\nd=0", "7B\nd=4", "7B\nCode*", "14B\nOrig", "14B\nd=0", "14B\nd=4"]
-    app_gb  = [0.762, 0.242, 0.152, 1.784, 0.674, 0.407, 8.588, 4.249, 2.330]
+    cats = ["3B\nd=0", "3B\nd=4", "3B\nMath*", "7B\nd=0", "7B\nd=4", "7B\nCode*", "14B\nOrig\n(mmap)", "14B\nd=0", "14B\nd=4"]
+    # 14B Orig runs mmap (NOT Direct I/O), so App Direct-I/O Read is 0 / N/A (only XNU Kernel Disk Read applies).
+    app_gb  = [0.762, 0.242, 0.152, 1.784, 0.674, 0.407, 0.0,   4.249, 2.330]
     kern_gb = [0.762, 0.242, 0.152, 1.784, 0.674, 0.407, 8.588, 4.249, 2.330]
     x2 = np.arange(len(cats))
     w = 0.38
-    ax.bar(x2 - w/2, app_gb,  w, label="App Direct-I/O Read", color=TEAL, edgecolor="#222", lw=0.4)
-    ax.bar(x2 + w/2, kern_gb, w, label="XNU Kernel Disk Read", color=AMBER, edgecolor="#222", lw=0.4, hatch="//")
+    dio_idx = [i for i, v in enumerate(app_gb) if v > 0]
+    ax.bar([x2[i] - w/2 for i in dio_idx], [app_gb[i] for i in dio_idx], w,
+           label="App Direct-I/O Read", color=TEAL, edgecolor="#222", lw=0.4)
+    ax.bar([x2[i] + w/2 if app_gb[i] > 0 else x2[i] for i in range(len(cats))], kern_gb, w,
+           label="XNU Kernel Disk Read", color=AMBER, edgecolor="#222", lw=0.4, hatch="//")
     for i, val in enumerate(kern_gb):
         ax.text(i, val + 0.17, f"{val:.2f}", ha="center", va="bottom", fontsize=6.6, fontweight="bold")
     ax.set_xticks(x2)
-    ax.set_xticklabels(cats, fontsize=6.9)
-    ax.set_ylim(0, 9.7)
+    ax.set_xticklabels(cats, fontsize=6.7)
+    ax.set_ylim(0, 9.8)
     ax.set_ylabel("Physical SSD Read Volume (GB/tok)")
     ax.set_title("(b) SSD Read Volume & XNU Kernel Validation")
     ax.grid(axis="y", alpha=0.5)
-    ax.legend(fontsize=7.2, loc="upper left")
+    ax.legend(fontsize=7.1, loc="upper left")
+    ax.text(0.02, 0.72, "*3B Math: Adapt d=5; 7B Code: Spec d=5\n14B Orig: mmap (no Direct-I/O bar)",
+            transform=ax.transAxes, fontsize=6.3, color="#333333",
+            bbox=dict(boxstyle="square,pad=0.25", facecolor="#FFFFFF", edgecolor="#CCCCCC", lw=0.5))
 
-    fig.savefig(os.path.join(OUT_DIR, "fig7_pareto_ssd_io.png"))
+    fig.savefig(os.path.join(OUT_DIR, "fig7_pareto_ssd_io.png"), facecolor="#FFFFFF")
     plt.close(fig)
 
 if __name__ == "__main__":
