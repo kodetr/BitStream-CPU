@@ -17,6 +17,7 @@ This `BitStream-CPU/` directory is **100% self-contained**: it bundles the minim
 6. [Directory Structure](#6-directory-structure)
 7. [Security & Self-Contained Isolation](#7-security--self-contained-isolation)
 8. [Experimental Artifacts & Reproducibility](#8-experimental-artifacts--reproducibility)
+9. [License & Developer](#9-license--developer)
 
 ---
 
@@ -215,6 +216,7 @@ BitStream-CPU/
 ├── build.sh                   # Automated Pure-CPU build & 6-test runner into ./build and ./bin
 ├── start_ui.sh                # One-command Web Chat Studio launcher (http://127.0.0.1:8765)
 ├── README.md                  # This documentation
+├── LICENSE                    # MIT License (Copyright (c) 2026 Tanwir)
 ├── env_metadata.txt           # Reference hardware/OS/compiler snapshot (Apple M1 / macOS)
 ├── ui/                        # ChatGPT-style Web Studio (zero external dependencies)
 │   ├── server.py              # Python 3 stdlib server (127.0.0.1, CSP, CSRF, resumable DL, HF search)
@@ -254,3 +256,12 @@ All measured logs and publication figures are included directly in this reposito
 - [`logs/rev_e2e_6tests.txt`](logs/rev_e2e_6tests.txt) — deterministic `6/6` integration test and `50k`-draw Monte Carlo TVD verification output.
 - [`figures/`](figures/) — 7 publication-grade 300-DPI figures (`fig1_architecture.png` through `fig7_pareto_ssd_io.png`) regenerated directly from `logs/` via [`scripts/build_figures_ia.py`](scripts/build_figures_ia.py).
 - [`env_metadata.txt`](env_metadata.txt) — reference hardware, OS, and compiler environment snapshot.
+
+---
+
+## 9. License & Developer
+
+- **Developer:** Tanwir
+- **License:** Distributed under the [MIT License](LICENSE) (`Copyright (c) 2026 Tanwir`).
+- **Third-Party Attribution:** Built atop upstream [`llama.cpp`](https://github.com/ggml-org/llama.cpp) and `ggml` components, licensed under the MIT License.
+
